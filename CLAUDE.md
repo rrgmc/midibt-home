@@ -23,7 +23,7 @@ See `docs/plan.md` for architecture, detection design, and phases.
 - CI and release workflows are custom (`custom: [ci, release]` in `.github/personal-rules.yml`); the Flutter SDK is pinned once, in `.github/actions/setup-flutter/action.yml`.
 - A new folder or platform-only path needs a line in `changes`'s `platforms`/`full-paths` in `ci.yml`.
 - Release version: set `pubspec.yaml` `version: X.Y.Z+N` to the tag's version, with `N` one more than the last release (it is Android's `versionCode`). The release fails if they differ.
-- One-time setup, secrets and the TestFlight steps: `docs/release.md`.
+- Release files, one-time setup, secrets and installing the iOS `.ipa`: `docs/release.md`.
 
 ## App icon
 
