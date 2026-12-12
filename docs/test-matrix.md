@@ -60,9 +60,9 @@ Buttons come from each runner's `getCapabilities` and the status (`lib/core/conn
 
 | Status | Windows | Android | iOS / iPadOS | macOS |
 |---|---|---|---|---|
-| **Free** | Pair, Forget, Bluetooth settings | Connect, Pair, Forget, Bluetooth settings | Connect (picker) | Connect (Bluetooth window), Bluetooth settings, Audio MIDI Setup |
-| **Held here (Bluetooth)** | Forget, Bluetooth settings | Release (only a link this app opened), Forget, Bluetooth settings | Release | Release, Bluetooth settings, Audio MIDI Setup |
-| **Taken elsewhere / off** | Forget, Bluetooth settings | Forget, Bluetooth settings | none | Bluetooth settings, Audio MIDI Setup |
+| **Free** | Pair, Forget, Bluetooth settings | Connect, Pair, Forget, Bluetooth settings | Connect (picker), Bluetooth settings | Connect (Bluetooth window), Bluetooth settings, Audio MIDI Setup |
+| **Held here (Bluetooth)** | Forget, Bluetooth settings | Release (only a link this app opened), Forget, Bluetooth settings | Release, Bluetooth settings | Release, Bluetooth settings, Audio MIDI Setup |
+| **Taken elsewhere / off** | Forget, Bluetooth settings | Forget, Bluetooth settings | Bluetooth settings | Bluetooth settings, Audio MIDI Setup |
 
 ## Checks
 
@@ -74,7 +74,7 @@ Buttons come from each runner's `getCapabilities` and the status (`lib/core/conn
 | **Release** drops the link and the Uhost advertises again within ~5 s, and stays free | n/a (spike) | **PASS (real)**: v0.2.0, the Windows PC could pair with the Uhost afterwards. _TODO_: time it, and check it stays free. | _TODO_ (does iPadOS reconnect at once?) | _TODO_ (does macOS reconnect at once?) |
 | **Pair** with the Uhost free | **PASS (real)** on the second try: v0.2.0, right after Release on the phone the first Pair failed (the message showed only a status number, since named), the second paired. Likely the Uhost was not advertising yet. _TODO_: does pairing leave the link up? | _TODO_ | n/a | n/a |
 | **Forget** asks first, removes the pairing and drops the link | **PASS (real)**: v0.2.0, Forget on the PC freed the Uhost and the phone could connect. _TODO_: was the link held by Windows MIDI Services or the old stack? | _TODO_ (does Android allow `removeBond`?) | n/a | n/a |
-| **Bluetooth settings / Audio MIDI Setup** open the right screen | _TODO_ | _TODO_ | n/a | _TODO_ |
+| **Bluetooth settings / Audio MIDI Setup** open the right screen | _TODO_ | _TODO_ | **PASS** (iPadOS 17.7.11): Bluetooth settings opens Settings › Bluetooth | _TODO_ |
 | **Full handover**: request → holder taps Release → requester taps Connect, no system settings | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
 
 ## Spike questions

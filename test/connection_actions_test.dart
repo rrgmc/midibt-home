@@ -104,10 +104,9 @@ void main() {
 
     test('a picker connect (Apple) needs no remote ID', () {
       const picker = ConnectionSupport(actions: {ConnectionAction.connect});
-      expect(
-        actions(LocalStatusKind.free, hasTarget: false, support: picker),
-        [ConnectionAction.connect],
-      );
+      expect(actions(LocalStatusKind.free, hasTarget: false, support: picker), [
+        ConnectionAction.connect,
+      ]);
     });
 
     test('unsupported actions never show', () {
@@ -138,6 +137,22 @@ void main() {
         startsWith('Tap Release'),
       );
     });
+
+    test(
+      'held here with Release and Bluetooth settings: names forgetting there',
+      () {
+        expect(
+          connectionHelpText(status(LocalStatusKind.heldByThisDeviceBle), [
+            ConnectionAction.release,
+            ConnectionAction.openBluetoothSettings,
+          ]),
+          allOf(
+            startsWith('Tap Release'),
+            contains('tap Bluetooth settings and forget the WIDI Uhost'),
+          ),
+        );
+      },
+    );
 
     test('held here without Release: names Forget when shown', () {
       expect(
@@ -277,10 +292,7 @@ void main() {
         ConnectionAction.connect,
       );
       expect(connected.ok, isTrue);
-      expect(
-        controller.localStatus.kind,
-        LocalStatusKind.heldByThisDeviceBle,
-      );
+      expect(controller.localStatus.kind, LocalStatusKind.heldByThisDeviceBle);
       expect(controller.connectionActions, contains(ConnectionAction.release));
 
       final released = await controller.runConnectionAction(
@@ -341,9 +353,7 @@ void main() {
     expect(controller.runningConnectionAction, ConnectionAction.connect);
 
     // A second tap while one runs is refused.
-    final second = await controller.runConnectionAction(
-      ConnectionAction.pair,
-    );
+    final second = await controller.runConnectionAction(ConnectionAction.pair);
     expect(second.ok, isFalse);
 
     await tester.pump(kConnectTimeout + const Duration(seconds: 6));

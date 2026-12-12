@@ -139,7 +139,9 @@ import UIKit
 ///   the user taps the Uhost there, and the OS pairs and connects it.
 /// - Release asks Core MIDI to drop the link (`MIDIBluetoothDriverDisconnect`,
 ///   iOS 16+). iPadOS may reconnect on its own; see docs/test-matrix.md.
-/// - There is no reliable link to Settings › Bluetooth, so no settings action.
+/// - Bluetooth settings opens Settings › Bluetooth through the undocumented
+///   `App-prefs:Bluetooth` link, else this app's page in Settings. Forget
+///   lives there: iPadOS keeps a paired Uhost connected after Release.
 final class ConnectionChannel {
   private let channel: FlutterMethodChannel
 
@@ -154,7 +156,7 @@ final class ConnectionChannel {
     let args = call.arguments as? [String: Any]
     switch call.method {
     case "getCapabilities":
-      var actions = ["connect"]
+      var actions = ["connect", "openBluetoothSettings"]
       if #available(iOS 16.0, *) { actions.append("release") }
       result(["actions": actions, "needTarget": ["release"]])
     case "connect":
@@ -163,6 +165,8 @@ final class ConnectionChannel {
       result(["ok": true])
     case "release":
       result(release(remoteId: args?["remoteId"] as? String))
+    case "openBluetoothSettings":
+      openBluetoothSettings(result: result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -193,6 +197,26 @@ final class ConnectionChannel {
     navigation.modalPresentationStyle = .formSheet
     top.present(navigation, animated: true)
     return ["ok": true, "message": "Tap the WIDI Uhost in the list, then Done."]
+  }
+
+  private func openBluetoothSettings(result: @escaping FlutterResult) {
+    // Undocumented; fall back to this app's page in Settings.
+    let targets = ["App-prefs:Bluetooth", UIApplication.openSettingsURLString]
+      .compactMap { URL(string: $0) }
+    func open(_ index: Int) {
+      guard index < targets.count else {
+        result(["ok": false, "message": "Could not open Settings."])
+        return
+      }
+      UIApplication.shared.open(targets[index]) { opened in
+        if opened {
+          result(["ok": true])
+        } else {
+          open(index + 1)
+        }
+      }
+    }
+    open(0)
   }
 
   private func release(remoteId: String?) -> [String: Any] {

@@ -132,7 +132,7 @@ hardware:
 | OS | Connect | Release | Pair | Forget | Settings |
 |---|---|---|---|---|---|
 | Android | `openBluetoothDevice`, `MidiDevice` kept open by the app | own link only | `createBond` | hidden `removeBond`, else settings | Bluetooth settings |
-| iOS | Apple's picker | `MIDIBluetoothDriverDisconnect` (16+) | via the picker | — | — |
+| iOS | Apple's picker | `MIDIBluetoothDriverDisconnect` (16+) | via the picker | — | `App-prefs:Bluetooth` |
 | macOS | Audio MIDI Setup Bluetooth window | `MIDIBluetoothDriverDisconnect` (13+) | via the window | — | Bluetooth settings, Audio MIDI Setup |
 | Windows | — (spike) | — (spike) | WinRT custom pairing | `UnpairAsync` | `ms-settings:bluetooth` |
 
@@ -180,7 +180,7 @@ drops the link, and on Apple stops the automatic reconnect that would take the U
 | OS | Target |
 |---|---|
 | Android | `Settings.ACTION_BLUETOOTH_SETTINGS` (there is no Bluetooth quick panel) |
-| iOS | none reliable: the only public link opens the app's own settings page, and `App-Prefs:` is private and breaks between versions. Show the path as text (Settings › Bluetooth) |
+| iOS | `App-prefs:Bluetooth` (undocumented; opens Settings › Bluetooth on iPadOS 17.7), falling back to the app's own settings page, the only public link. Needed because a paired Uhost stays connected after Release, and Forget is only there |
 | macOS | `x-apple.systempreferences:com.apple.BluetoothSettings` (undocumented, works through Sequoia; fall back to opening System Settings), plus "Open Audio MIDI Setup" for its Bluetooth window |
 | Windows | `ms-settings:bluetooth` |
 ## Platform notes
