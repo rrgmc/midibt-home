@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Connection actions (ConnectionChannel.kt), shown in the app's snackbars. -->
+    <string name="no_bluetooth">This device has no Bluetooth.</string>
+    <string name="no_bluetooth_permission">Allow Nearby devices for MIDIBT Home first.</string>
+    <string name="bluetooth_off">Bluetooth is off.</string>
+    <string name="no_uhost_address">The WIDI Uhost\'s address is not known yet. Scan while it is free.</string>
+    <string name="no_midi">This device has no MIDI support.</string>
+    <string name="connect_busy">A connect is already running.</string>
+    <string name="connect_cancelled">Cancelled.</string>
+    <string name="connect_timeout">The WIDI Uhost did not answer in time. Is it still free?</string>
+    <string name="connect_failed">Android could not open the WIDI Uhost.</string>
+    <string name="release_not_own">Android can release only a link this app opened. Use Bluetooth settings.</string>
+    <string name="pair_already">Already paired.</string>
+    <string name="pair_started">Pairing started. Accept the prompt if one shows.</string>
+    <string name="pair_failed">Android did not start pairing.</string>
+    <string name="forget_not_paired">Not paired on this device.</string>
+    <string name="forget_done">Forgotten. Pair again before the next Connect.</string>
+    <string name="forget_blocked">Android blocked it. Forget the WIDI Uhost in Bluetooth settings.</string>
+    <string name="settings_failed">Could not open Bluetooth settings.</string>
+</resources>
