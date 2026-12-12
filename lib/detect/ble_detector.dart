@@ -57,7 +57,6 @@ class FlutterBluePlusBleDetector implements BleDetector {
     _scanResultsSub?.cancel();
     _scanResultsSub = FlutterBluePlus.scanResults.listen(
       (results) {
-        final now = DateTime.now();
         for (final r in results) {
           final id = r.device.remoteId.str;
           _advertsById[id] = BleAdvert(
@@ -68,7 +67,9 @@ class FlutterBluePlusBleDetector implements BleDetector {
             serviceUuids: r.advertisementData.serviceUuids
                 .map((g) => g.str128.toLowerCase())
                 .toList(growable: false),
-            lastSeen: now,
+            // Use the time this advert was received: the stream re-sends
+            // every result of the current scan on each new advert.
+            lastSeen: r.timeStamp,
           );
         }
         final sorted = _advertsById.values.toList()
