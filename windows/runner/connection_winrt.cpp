@@ -50,6 +50,49 @@ ConnectionOutcome FromError(const winrt::hresult_error& e) {
                 winrt::to_string(e.message()));
 }
 
+const char* PairingStatusName(DevicePairingResultStatus status) {
+  switch (status) {
+    case DevicePairingResultStatus::NotReadyToPair:
+      return "not ready to pair (is the WIDI Uhost advertising?)";
+    case DevicePairingResultStatus::NotPaired:
+      return "not paired";
+    case DevicePairingResultStatus::ConnectionRejected:
+      return "connection rejected";
+    case DevicePairingResultStatus::TooManyConnections:
+      return "too many connections (another device holds the WIDI Uhost?)";
+    case DevicePairingResultStatus::HardwareFailure:
+      return "hardware failure";
+    case DevicePairingResultStatus::AuthenticationTimeout:
+      return "authentication timed out";
+    case DevicePairingResultStatus::AuthenticationNotAllowed:
+      return "authentication not allowed";
+    case DevicePairingResultStatus::AuthenticationFailure:
+      return "authentication failed";
+    case DevicePairingResultStatus::NoSupportedProfiles:
+      return "no supported profiles";
+    case DevicePairingResultStatus::ProtectionLevelCouldNotBeMet:
+      return "protection level could not be met";
+    case DevicePairingResultStatus::AccessDenied:
+      return "access denied";
+    case DevicePairingResultStatus::InvalidCeremonyData:
+      return "invalid ceremony data";
+    case DevicePairingResultStatus::PairingCanceled:
+      return "pairing cancelled";
+    case DevicePairingResultStatus::OperationAlreadyInProgress:
+      return "another pairing is in progress";
+    case DevicePairingResultStatus::RequiredHandlerNotRegistered:
+      return "required handler not registered";
+    case DevicePairingResultStatus::RejectedByHandler:
+      return "rejected by handler";
+    case DevicePairingResultStatus::RemoteDeviceHasAssociation:
+      return "the WIDI Uhost is associated with another device";
+    case DevicePairingResultStatus::Failed:
+      return "failed";
+    default:
+      return "unknown";
+  }
+}
+
 }  // namespace
 
 std::optional<uint64_t> ParseBluetoothAddress(const std::string& remote_id) {
@@ -101,7 +144,8 @@ ConnectionOutcome PairBleDevice(uint64_t address) {
       case DevicePairingResultStatus::AlreadyPaired:
         return Ok("Already paired.");
       default:
-        return Failed("Pairing failed (status " +
+        return Failed(std::string("Windows: ") +
+                      PairingStatusName(result.Status()) + " (status " +
                       std::to_string(static_cast<int>(result.Status())) +
                       ").");
     }
