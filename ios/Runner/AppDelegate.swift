@@ -137,9 +137,11 @@ import UIKit
 ///
 /// - Connect shows Apple's Bluetooth MIDI picker (`CABTMIDICentralViewController`):
 ///   the user taps the Uhost there, and the OS pairs and connects it.
-/// - Release asks Core MIDI to drop the link (`MIDIBluetoothDriverDisconnect`,
-///   iOS 16+). iPadOS may reconnect on its own; see docs/test-matrix.md.
-/// - There is no reliable link to Settings › Bluetooth, so no settings action.
+/// - No Release: the Uhost asks to pair on every Connect, and iPadOS keeps a
+///   paired Uhost connected even after `MIDIBluetoothDriverDisconnect` drops
+///   Core MIDI's side (iPadOS 17.7). Only Forget in Settings frees it.
+/// - Bluetooth settings opens Settings › Bluetooth through the undocumented
+///   `App-prefs:Bluetooth` link, else this app's page in Settings.
 final class ConnectionChannel {
   private let channel: FlutterMethodChannel
 
@@ -151,18 +153,15 @@ final class ConnectionChannel {
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    let args = call.arguments as? [String: Any]
     switch call.method {
     case "getCapabilities":
-      var actions = ["connect"]
-      if #available(iOS 16.0, *) { actions.append("release") }
-      result(["actions": actions, "needTarget": ["release"]])
+      result(["actions": ["connect", "openBluetoothSettings"], "needTarget": [String]()])
     case "connect":
       result(showPicker())
     case "cancelConnect":
       result(["ok": true])
-    case "release":
-      result(release(remoteId: args?["remoteId"] as? String))
+    case "openBluetoothSettings":
+      openBluetoothSettings(result: result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -195,17 +194,23 @@ final class ConnectionChannel {
     return ["ok": true, "message": "Tap the WIDI Uhost in the list, then Done."]
   }
 
-  private func release(remoteId: String?) -> [String: Any] {
-    guard #available(iOS 16.0, *) else {
-      return ["ok": false, "message": "Needs iPadOS 16 or later."]
+  private func openBluetoothSettings(result: @escaping FlutterResult) {
+    // Undocumented; fall back to this app's page in Settings.
+    let targets = ["App-prefs:Bluetooth", UIApplication.openSettingsURLString]
+      .compactMap { URL(string: $0) }
+    func open(_ index: Int) {
+      guard index < targets.count else {
+        result(["ok": false, "message": "Could not open Settings."])
+        return
+      }
+      UIApplication.shared.open(targets[index]) { opened in
+        if opened {
+          result(["ok": true])
+        } else {
+          open(index + 1)
+        }
+      }
     }
-    guard let remoteId, !remoteId.isEmpty else {
-      return ["ok": false, "message": "The WIDI Uhost's identifier is not known yet."]
-    }
-    let status = MIDIBluetoothDriverDisconnect(remoteId as CFString)
-    if status == noErr {
-      return ["ok": true]
-    }
-    return ["ok": false, "message": "Core MIDI did not release it (error \(status))."]
+    open(0)
   }
 }

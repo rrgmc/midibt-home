@@ -1,0 +1,1 @@
+- iOS and iPadOS: the Release button is gone. It could not free the WIDI Uhost, because iPadOS keeps a paired Uhost connected. Use Bluetooth settings to forget it instead.

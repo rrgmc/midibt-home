@@ -132,7 +132,7 @@ hardware:
 | OS | Connect | Release | Pair | Forget | Settings |
 |---|---|---|---|---|---|
 | Android | `openBluetoothDevice`, `MidiDevice` kept open by the app | own link only | `createBond` | hidden `removeBond`, else settings | Bluetooth settings |
-| iOS | Apple's picker | `MIDIBluetoothDriverDisconnect` (16+) | via the picker | — | — |
+| iOS | Apple's picker | — (a paired Uhost stays connected; see Release below) | via the picker | — | `App-prefs:Bluetooth` |
 | macOS | Audio MIDI Setup Bluetooth window | `MIDIBluetoothDriverDisconnect` (13+) | via the window | — | Bluetooth settings, Audio MIDI Setup |
 | Windows | — (spike) | — (spike) | WinRT custom pairing | `UnpairAsync` | `ms-settings:bluetooth` |
 
@@ -160,7 +160,7 @@ music app sees it.
 
 | OS | How | Limits |
 |---|---|---|
-| iOS, macOS | Core MIDI `MIDIBluetoothDriverDisconnect(uuid)` (iOS 16+, macOS 13+): drops the link if Core MIDI holds it, whichever app opened it | Spike: which UUID it takes (the `CBPeripheral` identifier from `systemDevices`?), and whether the OS's automatic reconnect brings the link straight back. If it does, Release is useless there and the help says "turn off Bluetooth" |
+| iOS, macOS | Core MIDI `MIDIBluetoothDriverDisconnect(uuid)` (iOS 16+, macOS 13+): drops the link if Core MIDI holds it, whichever app opened it | iPadOS 17.7: the `CBPeripheral` identifier is the right UUID and Core MIDI lets go, but the Uhost asks to pair on every Connect and iPadOS keeps a paired Uhost connected, so the link stays up. iOS has no Release; the help says to forget the Uhost in Bluetooth settings. macOS: still to check |
 | Android 17+ (API 37) | `BluetoothDevice.disconnect()` | Needs a `CompanionDeviceManager` association with the Uhost, made once with the user's approval; `android.software.companion_device_setup` declared with `required="false"` |
 | Android ≤ 16 | Only a link this app opened with Connect: close its `MidiDevice` | A link another app or settings opened stays; manual steps only |
 | Windows, old WinRT stack | none short of Forget (unpairing) | Spike: whether closing every MIDI port drops the link |
@@ -180,7 +180,7 @@ drops the link, and on Apple stops the automatic reconnect that would take the U
 | OS | Target |
 |---|---|
 | Android | `Settings.ACTION_BLUETOOTH_SETTINGS` (there is no Bluetooth quick panel) |
-| iOS | none reliable: the only public link opens the app's own settings page, and `App-Prefs:` is private and breaks between versions. Show the path as text (Settings › Bluetooth) |
+| iOS | `App-prefs:Bluetooth` (undocumented; opens Settings › Bluetooth on iPadOS 17.7), falling back to the app's own settings page, the only public link. Needed because a paired Uhost stays connected after Release, and Forget is only there |
 | macOS | `x-apple.systempreferences:com.apple.BluetoothSettings` (undocumented, works through Sequoia; fall back to opening System Settings), plus "Open Audio MIDI Setup" for its Bluetooth window |
 | Windows | `ms-settings:bluetooth` |
 ## Platform notes

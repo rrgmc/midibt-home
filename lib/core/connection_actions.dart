@@ -111,7 +111,10 @@ const String _kForcePeripheralFallback =
 
 /// The status card's help text, naming the connection buttons in [actions]
 /// when this device shows them; otherwise [status]'s own manual steps.
-String connectionHelpText(DerivedStatus status, List<ConnectionAction> actions) {
+String connectionHelpText(
+  DerivedStatus status,
+  List<ConnectionAction> actions,
+) {
   switch (status.kind) {
     case LocalStatusKind.heldByThisDeviceBle:
       if (actions.contains(ConnectionAction.release)) {
@@ -123,6 +126,12 @@ String connectionHelpText(DerivedStatus status, List<ConnectionAction> actions) 
         return 'Tap Forget (this device drops the link and the pairing; pair '
             'again before the next Connect), turn off Bluetooth, or disconnect '
             'in your music app. $_kForcePeripheralFallback';
+      }
+      if (actions.contains(ConnectionAction.openBluetoothSettings)) {
+        // iOS: a paired Uhost stays connected until it is forgotten there.
+        return 'Tap Bluetooth settings and forget the WIDI Uhost there (the '
+            'next Connect pairs it again), or turn off Bluetooth. '
+            '$_kForcePeripheralFallback';
       }
       return status.helpText;
     case LocalStatusKind.free:
@@ -139,4 +148,3 @@ String connectionHelpText(DerivedStatus status, List<ConnectionAction> actions) 
       return status.helpText;
   }
 }
-
