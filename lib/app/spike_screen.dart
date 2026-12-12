@@ -13,10 +13,12 @@ class SpikeScreen extends StatefulWidget {
     super.key,
     required this.bleDetector,
     required this.midiDetector,
+    this.ownsDetectors = true,
   });
 
   final BleDetector bleDetector;
   final MidiDetector midiDetector;
+  final bool ownsDetectors;
 
   @override
   State<SpikeScreen> createState() => _SpikeScreenState();
@@ -42,7 +44,9 @@ class _SpikeScreenState extends State<SpikeScreen> with WidgetsBindingObserver {
       if (mounted) setState(() => _midi = snap);
     });
 
-    unawaited(_startDetectors());
+    if (widget.ownsDetectors) {
+      unawaited(_startDetectors());
+    }
   }
 
   Future<void> _startDetectors() async {
@@ -63,8 +67,10 @@ class _SpikeScreenState extends State<SpikeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_bleSub?.cancel());
     unawaited(_midiSub?.cancel());
-    unawaited(widget.bleDetector.dispose());
-    unawaited(widget.midiDetector.dispose());
+    if (widget.ownsDetectors) {
+      unawaited(widget.bleDetector.dispose());
+      unawaited(widget.midiDetector.dispose());
+    }
     super.dispose();
   }
 

@@ -1,0 +1,145 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:midibt_poc1/app/settings_store.dart';
+import 'package:midibt_poc1/app/status_controller.dart';
+import 'package:midibt_poc1/app/status_screen.dart';
+import 'package:midibt_poc1/core/app_settings.dart';
+import 'package:midibt_poc1/detect/fake_detectors.dart';
+
+void main() {
+  testWidgets('StatusScreen renders derived states and switches fake scenarios', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 12, 10, 0, 0);
+    final rig = FakeHardwareRig(
+      initialScenario: FakeScenario.uhostFree,
+      clock: () => now,
+    );
+    final controller = StatusController(
+      bleDetector: rig.ble,
+      midiDetector: rig.midi,
+      settingsStore: InMemorySettingsStore(
+        const AppSettings(deviceName: 'Test Desk'),
+      ),
+      ignoreAdapterOff: false,
+      clock: () => now,
+      enablePeriodicTimers: false,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatusScreen(controller: controller, fakeRig: rig),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('MIDI Baton'), findsOneWidget);
+    expect(find.text('FAKE'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.textContaining('This device: Test Desk'), findsOneWidget);
+
+    Future<void> selectScenario(String label) async {
+      final chip = find.text(label);
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+
+    await selectScenario('Uhost (Bluetooth)');
+    expect(find.text('This device has it (Bluetooth)'), findsOneWidget);
+    expect(find.text('How to free it'), findsOneWidget);
+
+    await selectScenario('Bud Pro (active)');
+    expect(find.text('This device has it (Bud Pro)'), findsOneWidget);
+
+    await selectScenario('Taken / off');
+    expect(find.text('Taken by an unknown device, or off'), findsOneWidget);
+
+    await selectScenario('Bluetooth off');
+    expect(find.text('Unknown'), findsOneWidget);
+    expect(find.text('Bluetooth is turned off.'), findsOneWidget);
+  });
+
+  testWidgets('SettingsScreen updates device name and Uhost match', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 12, 10, 0, 0);
+    final rig = FakeHardwareRig(
+      initialScenario: FakeScenario.uhostFree,
+      clock: () => now,
+    );
+    final store = InMemorySettingsStore(
+      const AppSettings(deviceName: 'Old Name'),
+    );
+    final controller = StatusController(
+      bleDetector: rig.ble,
+      midiDetector: rig.midi,
+      settingsStore: store,
+      ignoreAdapterOff: false,
+      clock: () => now,
+      enablePeriodicTimers: false,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatusScreen(controller: controller, fakeRig: rig),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Device name'),
+      'Studio Laptop',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('This device: Studio Laptop'), findsOneWidget);
+    final saved = await store.load();
+    expect(saved.deviceName, 'Studio Laptop');
+  });
+
+  testWidgets('Opening and closing Raw signals keeps detectors alive', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 12, 10, 0, 0);
+    final rig = FakeHardwareRig(
+      initialScenario: FakeScenario.uhostConnectedHere,
+      clock: () => now,
+    );
+    final controller = StatusController(
+      bleDetector: rig.ble,
+      midiDetector: rig.midi,
+      settingsStore: InMemorySettingsStore(),
+      ignoreAdapterOff: false,
+      clock: () => now,
+      enablePeriodicTimers: false,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatusScreen(controller: controller, fakeRig: rig),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Raw signals'));
+    await tester.pumpAndSettle();
+    expect(find.text('midibt-poc1 — Phase 1 Spike'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('This device has it (Bluetooth)'), findsOneWidget);
+
+    // Detectors should still work after popping SpikeScreen.
+    rig.applyScenario(FakeScenario.uhostFree);
+    await tester.pumpAndSettle();
+    expect(find.text('Free'), findsOneWidget);
+  });
+}
