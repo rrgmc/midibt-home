@@ -1,4 +1,4 @@
-# midibt-poc1 — plan
+# midibt-home — plan
 
 A small app for every device that shares one Bluetooth MIDI interface (CME WIDI Uhost). It answers
 "who has the keyboard right now?" and helps hand it over to another device.
@@ -203,4 +203,4 @@ docs/
 - **Renamed interfaces**: matching by name must be configurable; remember the remote ID once seen.
 - **Fresh state only while open** on iOS (no background work). The host shows the time of each
   device's last report.
-- **App name**: `midibt-poc1` is the repository name; pick a display name in phase 2.
+- **App name**: MIDIBT Home (repository `midibt-home`).

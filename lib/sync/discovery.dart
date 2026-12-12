@@ -102,7 +102,7 @@ class BonsoirSyncAnnouncer implements SyncAnnouncer {
     int protocolVersion = kSyncProtocolVersion,
   }) async {
     await stop();
-    final safeName = hostName.trim().isEmpty ? 'MIDI Baton Host' : hostName.trim();
+    final safeName = hostName.trim().isEmpty ? 'MIDIBT Home Host' : hostName.trim();
     final service = BonsoirService(
       name: safeName,
       type: kSyncServiceType,

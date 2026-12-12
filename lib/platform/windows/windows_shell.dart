@@ -7,7 +7,7 @@ import '../../app/host_shell.dart';
 /// notifications, and start at sign-in through the HKCU Run key.
 class WindowsHostShell implements HostShell {
   WindowsHostShell({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('midibt_poc1/windows_shell');
+    : _channel = channel ?? const MethodChannel('midibt_home/windows_shell');
 
   final MethodChannel _channel;
 

@@ -1,4 +1,4 @@
-package dev.midibt.midibt_poc1
+package dev.rrgmc.midibt.home
 
 import android.os.Build
 import android.provider.Settings
@@ -39,6 +39,6 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        private const val CHANNEL = "midibt_poc1/android_device_info"
+        private const val CHANNEL = "midibt_home/android_device_info"
     }
 }

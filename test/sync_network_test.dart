@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midibt_poc1/sync/host_client.dart';
-import 'package:midibt_poc1/sync/host_server.dart';
-import 'package:midibt_poc1/sync/protocol.dart';
+import 'package:midibt_home/sync/host_client.dart';
+import 'package:midibt_home/sync/host_server.dart';
+import 'package:midibt_home/sync/protocol.dart';
 
 Future<T> _waitFor<T>(
   Stream<T> stream,

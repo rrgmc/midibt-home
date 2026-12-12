@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midibt_poc1/detect/ble_signals.dart';
-import 'package:midibt_poc1/platform/windows/windows_ble_system_devices.dart';
+import 'package:midibt_home/detect/ble_signals.dart';
+import 'package:midibt_home/platform/windows/windows_ble_system_devices.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const channel = MethodChannel('midibt_poc1/windows_ble_system_devices_test');
+  const channel = MethodChannel('midibt_home/windows_ble_system_devices_test');
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

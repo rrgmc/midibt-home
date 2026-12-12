@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = midibt_poc1
+PRODUCT_NAME = midibt_home
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = dev.midibt.midibtPoc1
+PRODUCT_BUNDLE_IDENTIFIER = dev.rrgmc.midibt.home
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 dev.midibt. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 rrgmc. All rights reserved.

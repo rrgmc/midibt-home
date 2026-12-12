@@ -10,7 +10,7 @@
 #include <string>
 
 // Window title and class shared with main.cpp's single-instance check.
-constexpr wchar_t kMainWindowTitle[] = L"MIDI Baton";
+constexpr wchar_t kMainWindowTitle[] = L"MIDIBT Home";
 
 // Registered (cross-process) message a second instance posts to the first
 // one to bring its window back from the tray.
@@ -19,7 +19,7 @@ constexpr wchar_t kShowWindowMessageName[] = L"MidiBaton.ShowWindow";
 // Notification-area integration for the Windows host: tray icon and menu,
 // close-to-tray, balloon notifications (shown as toasts), and start at
 // sign-in through the HKCU Run key. Dart talks to it on the
-// `midibt_poc1/windows_shell` method channel.
+// `midibt_home/windows_shell` method channel.
 class TrayShell {
  public:
   // With |start_hidden| (the `--tray` argument from the Run key) the tray icon

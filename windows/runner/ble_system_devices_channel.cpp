@@ -6,7 +6,7 @@
 
 namespace {
 
-constexpr char kChannelName[] = "midibt_poc1/windows_ble_system_devices";
+constexpr char kChannelName[] = "midibt_home/windows_ble_system_devices";
 constexpr char kMethodGetConnectedDevices[] = "getConnectedDevices";
 
 }  // namespace

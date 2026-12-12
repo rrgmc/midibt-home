@@ -211,7 +211,7 @@ class StatusController extends ChangeNotifier {
     try {
       await hostShell.configure(
         closeToTray: _settings.closeToTray,
-        tooltip: 'MIDI Baton — ${_status.title}',
+        tooltip: 'MIDIBT Home — ${_status.title}',
       );
     } catch (_) {
       // The tray is a convenience; the app works without it.
@@ -222,7 +222,7 @@ class StatusController extends ChangeNotifier {
 
   void _updateTrayTooltip() {
     if (!hostShell.supportsTray || !_settings.closeToTray) return;
-    final tooltip = 'MIDI Baton — ${_status.title}';
+    final tooltip = 'MIDIBT Home — ${_status.title}';
     if (tooltip == _lastTrayTooltip) return;
     _lastTrayTooltip = tooltip;
     unawaited(_applyShellSettings());

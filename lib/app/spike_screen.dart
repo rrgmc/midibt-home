@@ -92,7 +92,7 @@ class _SpikeScreenState extends State<SpikeScreen> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('midibt-poc1 — Phase 1 Spike'),
+        title: const Text('MIDIBT Home — Phase 1 Spike'),
         actions: [
           IconButton(
             tooltip: 'Refresh system BLE & MIDI devices',

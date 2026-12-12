@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:midibt_poc1/app/settings_store.dart';
-import 'package:midibt_poc1/app/status_controller.dart';
-import 'package:midibt_poc1/app/status_screen.dart';
-import 'package:midibt_poc1/core/app_settings.dart';
-import 'package:midibt_poc1/detect/fake_detectors.dart';
-import 'package:midibt_poc1/sync/discovery.dart';
-import 'package:midibt_poc1/sync/sync_coordinator.dart';
+import 'package:midibt_home/app/settings_store.dart';
+import 'package:midibt_home/app/status_controller.dart';
+import 'package:midibt_home/app/status_screen.dart';
+import 'package:midibt_home/core/app_settings.dart';
+import 'package:midibt_home/detect/fake_detectors.dart';
+import 'package:midibt_home/sync/discovery.dart';
+import 'package:midibt_home/sync/sync_coordinator.dart';
 
 void main() {
   testWidgets('StatusScreen renders derived states and switches fake scenarios', (
@@ -35,7 +35,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('MIDI Baton'), findsOneWidget);
+    expect(find.text('MIDIBT Home'), findsOneWidget);
     expect(find.text('FAKE'), findsOneWidget);
     expect(find.text('Free'), findsOneWidget);
     expect(find.textContaining('This device: Test Desk'), findsOneWidget);
@@ -136,7 +136,7 @@ void main() {
 
     await tester.tap(find.text('Raw signals'));
     await tester.pumpAndSettle();
-    expect(find.text('midibt-poc1 — Phase 1 Spike'), findsOneWidget);
+    expect(find.text('MIDIBT Home — Phase 1 Spike'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();

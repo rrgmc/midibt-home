@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midibt_poc1/core/status_derivation.dart';
-import 'package:midibt_poc1/core/status_model.dart';
-import 'package:midibt_poc1/sync/protocol.dart';
-import 'package:midibt_poc1/sync/sync_coordinator.dart';
+import 'package:midibt_home/core/status_derivation.dart';
+import 'package:midibt_home/core/status_model.dart';
+import 'package:midibt_home/sync/protocol.dart';
+import 'package:midibt_home/sync/sync_coordinator.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 12, 15, 0, 0);

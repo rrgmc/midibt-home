@@ -65,7 +65,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project, start_hidden);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(fake ? L"MIDI Baton (fake)" : kMainWindowTitle, origin,
+  if (!window.Create(fake ? L"MIDIBT Home (fake)" : kMainWindowTitle, origin,
                      size)) {
     return EXIT_FAILURE;
   }
