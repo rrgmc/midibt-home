@@ -32,8 +32,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # The Flutter SDK every job builds with; release.yml pins the same one.
-  FLUTTER_VERSION: 3.50.1
   JAVA_VERSION: '21'
 
 jobs:
@@ -62,11 +60,7 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/setup-flutter
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -82,11 +76,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/setup-flutter
       - run: flutter pub get
       - run: flutter build windows
 
@@ -104,11 +94,7 @@ jobs:
       PLATFORMS: ${{ needs.changes.outputs.platforms }}
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/setup-flutter
       - run: flutter pub get
       - name: macOS
         if: env.FULL == 'true' || contains(fromJSON(env.PLATFORMS), 'macos')
