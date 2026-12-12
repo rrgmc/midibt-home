@@ -1,0 +1,6 @@
+language: none
+stage: early
+features:
+  - release
+  - changelog
+release-environment: release
