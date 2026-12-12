@@ -177,7 +177,8 @@ class StatusController extends ChangeNotifier {
       ConnectionTarget(remoteId: _uhostRemoteId, name: _settings.uhostNameMatch);
 
   /// The help text for the current status, naming the buttons shown.
-  String get helpText => connectionHelpText(_status, connectionActions);
+  String get helpText =>
+      connectionHelpText(_status, connectionActions, platform: _platformName);
 
   /// The connection buttons to show now, in display order.
   List<ConnectionAction> get connectionActions => availableConnectionActions(

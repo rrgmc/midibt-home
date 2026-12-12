@@ -67,7 +67,10 @@ final class ConnectionChannel {
     controller.showWindow(nil)
     controller.window?.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
-    return ["ok": true, "message": "Click Connect next to the WIDI Uhost."]
+    return [
+      "ok": true,
+      "message": "Click Connect next to the WIDI Uhost and accept the pairing request.",
+    ]
   }
 
   private func openBluetoothSettings() -> [String: Any] {

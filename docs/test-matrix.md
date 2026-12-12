@@ -72,8 +72,8 @@ Buttons come from each runner's `getCapabilities` and the status (`lib/core/conn
 | **Connect** while free takes the Uhost; the status turns "This device has it" | n/a (spike) | **PASS (real)**: v0.2.0, after Forget on the Windows PC freed the Uhost. | **PASS (real)**: v0.2.0, iPadOS 17.7.11. The picker lists the Uhost; tapping it brings up "Bluetooth Pairing Request" (the Uhost asks to pair). Settings › Bluetooth then shows it Connected, and the app "This device has it". | **PASS (real)**: v0.2.0, macOS 27.2.1. Connect in Audio MIDI Setup's Bluetooth window brings up a pairing prompt; after accepting it the status turns "This device has it". |
 | **Connect timeout**: with the Uhost off or taken, Connect fails after 15 s and nothing connects later | n/a | _TODO_ | n/a (OS picker) | n/a (OS window) |
 | **Release** drops the link and the Uhost advertises again within ~5 s, and stays free | n/a (spike) | **PASS (real)**: v0.2.0, the Windows PC could pair with the Uhost afterwards. _TODO_: time it, and check it stays free. | **FAIL** (iPadOS 17.7.11): Core MIDI drops its side, but the Uhost asks to pair on every Connect and iPadOS keeps the paired Uhost connected; only Forget in Settings frees it. Release removed on iOS | **FAIL** (macOS 27.2.1): Core MIDI lets go (the Bluetooth window shows Connect again), but the paired Uhost stays connected. Disconnect in System Settings frees it for ~2 s, then macOS reconnects; only Forget frees it. Release removed on macOS |
-| **Pair** with the Uhost free | **PASS (real)** on the second try: v0.2.0, right after Release on the phone the first Pair failed (the message showed only a status number, since named), the second paired. Likely the Uhost was not advertising yet. _TODO_: does pairing leave the link up? | _TODO_ | n/a | n/a |
-| **Forget** asks first, removes the pairing and drops the link | **PASS (real)**: v0.2.0, Forget on the PC freed the Uhost and the phone could connect. _TODO_: was the link held by Windows MIDI Services or the old stack? | _TODO_ (does Android allow `removeBond`?) | n/a | n/a |
+| **Pair** with the Uhost free | **PASS (real)** on the second try: v0.2.0, right after Release on the phone the first Pair failed (the message showed only a status number, since named), the second paired. **FAIL (real)** later: v0.2.0, 20 s after the Mac let go (Uhost free and advertising), Pair failed with status 19 (generic `Failed`). `midi bluetooth list` then said the Uhost "requires pairing before Windows can use it" and that automatic reconnection is paused until then. _TODO_: does pairing in Windows Settings › Bluetooth › Add device work? Does pairing leave the link up? | _TODO_ | n/a | n/a |
+| **Forget** asks first, removes the pairing and drops the link | **PASS (real)**: v0.2.0, Forget on the PC freed the Uhost and the phone could connect. The link was held by Windows MIDI Services' Bluetooth transport: the Uhost has no paired `BTHLE` device, only `MIDISRV\MIDIU_BLEMIDI_WIDIUHOST_…` endpoints. | _TODO_ (does Android allow `removeBond`?) | n/a | n/a |
 | **Bluetooth settings / Audio MIDI Setup** open the right screen | _TODO_ | _TODO_ | **PASS** (iPadOS 17.7.11): Bluetooth settings opens Settings › Bluetooth | **PASS** (macOS 27.2.1): Bluetooth settings opens System Settings › Bluetooth; Audio MIDI Setup opens the app |
 | **Full handover**: request → holder taps Release → requester taps Connect, no system settings | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
 
@@ -87,7 +87,11 @@ Buttons come from each runner's `getCapabilities` and the status (`lib/core/conn
   link (macOS within ~2 s, even after Disconnect in System Settings), so only Forget frees it.
   Apps cannot forget it: iOS has no API, and macOS's private `IOBluetoothDevice` unpair does not
   list Bluetooth LE devices. Open: whether the Uhost has a setting that turns off bonding.
-- **Windows**: whether pairing alone brings the link up on the old WinRT stack, whether closing
-  every MIDI port drops it, and whether Windows MIDI Services' `midi bluetooth connect` /
-  `disconnect` can serve Connect and Release.
+- **Windows**: this PC reaches the Uhost through Windows MIDI Services' Bluetooth transport
+  (`midi bluetooth list` shows it as device `<12 hex digits>`), not the old WinRT stack. Since
+  the Uhost was paired with the Mac and iPad, the transport says it requires pairing first and
+  pauses automatic reconnection; once paired, the transport reconnects it on its own, so this PC
+  takes it whenever it is free. Open: why WinRT `PairAsync` fails (status 19) where Windows
+  Settings may not, and whether `midi bluetooth connect` / `disconnect` (or the SDK call) can serve
+  Connect and Release.
 
