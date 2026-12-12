@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midibt_poc1/app/host_shell.dart';
 import 'package:midibt_poc1/app/settings_store.dart';
 import 'package:midibt_poc1/app/status_controller.dart';
+import 'package:midibt_poc1/app/status_screen.dart';
 import 'package:midibt_poc1/core/app_settings.dart';
 import 'package:midibt_poc1/core/handover.dart';
 import 'package:midibt_poc1/detect/fake_detectors.dart';
@@ -211,6 +213,132 @@ void main() {
         OutgoingRequestOutcome.nowFree,
       );
       expect(controller.outgoingRequest, isNull);
+    });
+  });
+
+  group('StatusScreen handover UI', () {
+    Future<(StatusController, SyncHostClient)> pumpWithPeer(
+      WidgetTester tester,
+      FakeScenario localScenario,
+    ) async {
+      final rig = FakeHardwareRig(initialScenario: localScenario);
+      final sync = SyncCoordinator(
+        announcer: NoopSyncAnnouncer(),
+        discovery: NoopSyncDiscovery(),
+        hostBindAddress: InternetAddress.loopbackIPv4,
+        forceEphemeralHostPort: true,
+      );
+      final controller = StatusController(
+        bleDetector: rig.ble,
+        midiDetector: rig.midi,
+        settingsStore: InMemorySettingsStore(
+          const AppSettings(
+            deviceId: 'pc',
+            deviceName: 'Studio PC',
+            syncEnabled: true,
+            hostMode: true,
+          ),
+        ),
+        syncCoordinator: sync,
+        hostShell: NoopHostShell(),
+        ignoreAdapterOff: false,
+        enablePeriodicTimers: false,
+      );
+      final peer = SyncHostClient(
+        initialReconnectDelay: const Duration(milliseconds: 50),
+      );
+      addTearDown(() async {
+        // Unmount with real timers: closing the host's sockets starts timers.
+        await tester.runAsync(() async {
+          await tester.pumpWidget(const SizedBox());
+          await peer.dispose();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        rig.dispose();
+      });
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(home: StatusScreen(controller: controller)),
+        );
+        await _waitUntil(() => sync.state.hostPort != null);
+        peer.updateIdentity(
+          const HelloMessage(
+            deviceId: 'ipad',
+            name: 'iPad',
+            platform: 'ios',
+            appVersion: '1.0.0',
+          ),
+        );
+        await peer.setTarget(
+          Uri(
+            scheme: 'ws',
+            host: '127.0.0.1',
+            port: sync.state.hostPort,
+            path: '/ws',
+          ),
+        );
+        await _waitUntil(() => controller.syncDevices.length == 2);
+      });
+      await tester.pump();
+      return (controller, peer);
+    }
+
+    testWidgets('holder sees the request card and can dismiss it', (
+      tester,
+    ) async {
+      final (controller, peer) = await pumpWithPeer(
+        tester,
+        FakeScenario.uhostConnectedHere,
+      );
+      await tester.runAsync(() async {
+        await _waitUntil(
+          () => controller.syncState.latestSnapshot?.holder == 'pc',
+        );
+        peer.sendRequestKeyboard();
+        await _waitUntil(() => controller.incomingRequest != null);
+      });
+      await tester.pump();
+
+      expect(find.text('iPad wants the keyboard'), findsOneWidget);
+      expect(find.textContaining('Force Peripheral'), findsWidgets);
+
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(find.text('iPad wants the keyboard'), findsNothing);
+    });
+
+    testWidgets('requester taps Request keyboard and sees the steps', (
+      tester,
+    ) async {
+      final (controller, peer) = await pumpWithPeer(
+        tester,
+        FakeScenario.takenOrOff,
+      );
+      await tester.runAsync(() async {
+        peer.updateLocalStatus(
+          StatusMessage(
+            deviceId: 'ipad',
+            link: DeviceLinkKind.ble,
+            budproActive: false,
+            btState: 'on',
+            at: DateTime.now().toUtc(),
+          ),
+        );
+        await _waitUntil(() => controller.canRequestKeyboard);
+      });
+      await tester.pump();
+
+      expect(find.text('Taken by iPad'), findsOneWidget);
+      await tester.tap(find.text('Request keyboard from iPad'));
+      await tester.pump();
+
+      expect(find.textContaining('Asked iPad at'), findsOneWidget);
+      expect(
+        find.text('Ask iPad to turn off Bluetooth or disconnect in its music app.'),
+        findsOneWidget,
+      );
+      expect(find.text('Request sent'), findsOneWidget);
     });
   });
 }
