@@ -4,9 +4,10 @@ Flutter app (Android, iOS, macOS, Windows) that shows which device currently hol
 
 See `docs/plan.md` for architecture, detection design, and phases.
 
-## Hard rule
+## Connection rule
 
-- **Never open a Bluetooth connection to the WIDI Uhost from this app.** Only scan passively and query OS system-connected devices or USB MIDI endpoints. Connecting would steal the interface from the user's active device.
+- **Detectors (`lib/detect/`) never open a Bluetooth connection.** They only scan passively and query OS system-connected devices or USB MIDI endpoints; connecting would steal the interface from the user's active device.
+- **Connect, Release, Pair and Forget run only from a user's tap on this device**: never on startup, in the background, or from a LAN message. Connect only while the Uhost advertises, and cancel every attempt after a timeout (Apple's `connect` never times out). See `docs/plan.md`, "Managing the connection".
 
 ## Commands
 
