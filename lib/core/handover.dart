@@ -39,16 +39,16 @@ List<String> _bleReleaseSteps(String platform) {
     case 'ios':
       return const [
         'Turn off Bluetooth in Settings → Bluetooth.',
-        'Or disconnect the WIDI Uhost in your music app’s Bluetooth MIDI '
-            'settings.',
+        'Or forget the WIDI Uhost in Settings → Bluetooth. Disconnecting in '
+            'a music app is not enough.',
         'Keep Bluetooth off until the other device has connected: iPadOS '
             'reconnects automatically.',
       ];
     case 'macos':
       return const [
         'Turn off Bluetooth in Control Center.',
-        'Or disconnect the WIDI Uhost in Audio MIDI Setup → MIDI Studio → '
-            'Bluetooth.',
+        'Or forget the WIDI Uhost in System Settings → Bluetooth. '
+            'Disconnecting in Audio MIDI Setup is not enough.',
         'Keep Bluetooth off until the other device has connected: macOS '
             'reconnects automatically.',
       ];
