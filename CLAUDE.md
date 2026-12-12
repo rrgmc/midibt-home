@@ -25,6 +25,10 @@ See `docs/plan.md` for architecture, detection design, and phases.
 - Release version: set `pubspec.yaml` `version: X.Y.Z+N` to the tag's version, with `N` one more than the last release (it is Android's `versionCode`). The release fails if they differ.
 - One-time setup, secrets and the TestFlight steps: `docs/release.md`.
 
+## App icon
+
+- Every platform's icon is generated from `tool/icon/generate.mjs`: change the design there and rerun `node tool/icon/generate.mjs` (add `--preview <png>` for a sheet); never edit the PNG/ICO files by hand.
+
 ## Code layout
 
 - `lib/core/` — pure Dart state model and derivation logic (unit-tested).
