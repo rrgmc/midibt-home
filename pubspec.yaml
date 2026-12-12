@@ -38,6 +38,7 @@ dependencies:
   flutter_blue_plus: ^2.3.16
   flutter_blue_plus_winrt: ^0.0.23
   flutter_midi_command: ^1.4.0
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
