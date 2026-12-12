@@ -22,7 +22,8 @@ iOS is not built by the release: it goes to TestFlight by hand (below).
 1. Add changelog fragments in `changelog.d/` with the changes (see its `README.md`).
 2. `/personal-rules:release <patch|minor|major>`. With `language: none`, the version change in
    `pubspec.yaml` is by hand: `version: X.Y.Z+N`, where `N` is one more than the last release's
-   (Android's `versionCode`; the phone refuses an APK with a lower one).
+   (Android's `versionCode`; the phone refuses an APK with a lower one). A release candidate
+   `vX.Y.Z-rc.N` builds from `version: X.Y.Z+N` too, and is published as a prerelease.
 3. Watch the `Release` run; a failed platform stops the release before anything is published.
 
 The version change touches `pubspec.yaml`, which CI treats as a full change, so the release

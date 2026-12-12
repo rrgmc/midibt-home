@@ -26,7 +26,8 @@ jobs:
     uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.12.0
 
   # pubspec.yaml's `version: X.Y.Z+N` must hold the tag's version (N, the build number, is free
-  # but must grow with each release: it is Android's versionCode).
+  # but must grow with each release: it is Android's versionCode). A prerelease tag vX.Y.Z-rc.N
+  # also accepts X.Y.Z, so release candidates need no version strings the platforms reject.
   version:
     needs: check
     runs-on: ubuntu-26.04
@@ -39,8 +40,8 @@ jobs:
           set -euo pipefail
           found=$(sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*/\1/p' pubspec.yaml | head -1)
           name=${found%%+*}
-          if [ "$name" != "$VERSION" ]; then
-            echo "::error file=pubspec.yaml::pubspec.yaml holds version '$found', the tag needs '$VERSION+<build number>'"
+          if [ "$name" != "$VERSION" ] && [ "$name" != "${VERSION%%-*}" ]; then
+            echo "::error file=pubspec.yaml::pubspec.yaml holds version '$found', the tag needs '${VERSION%%-*}+<build number>'"
             exit 1
           fi
           echo "pubspec.yaml: $found"
