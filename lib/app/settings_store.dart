@@ -73,10 +73,10 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     await prefs.setString(_kUhostNameMatch, settings.uhostNameMatch);
     if (settings.rememberedUhostRemoteId == null ||
         settings.rememberedUhostRemoteId!.isEmpty) {
-      await prefs.remove(_kRememberedUhostRemoteId);
+      await prefs.remove(_kRememberedUhostId);
     } else {
       await prefs.setString(
-        _kRememberedUhostRemoteId,
+        _kRememberedUhostId,
         settings.rememberedUhostRemoteId!,
       );
     }
