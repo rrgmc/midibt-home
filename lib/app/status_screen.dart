@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/status_model.dart';
@@ -44,7 +46,11 @@ class _StatusScreenState extends State<StatusScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final inForeground = state == AppLifecycleState.resumed;
+    final isDesktop =
+        !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+    final inForeground = isDesktop
+        ? state != AppLifecycleState.detached
+        : state == AppLifecycleState.resumed;
     widget.controller.setForeground(inForeground);
   }
 
@@ -176,30 +182,33 @@ class _StatusScreenState extends State<StatusScreen>
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildStatusCard(theme, status, visuals),
-              const SizedBox(height: 16),
-              _buildHelpCard(theme, status),
-              if (hasSync) ...[
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _buildStatusCard(theme, status, visuals),
                 const SizedBox(height: 16),
-                _buildLanSyncCard(theme),
+                _buildHelpCard(theme, status),
+                if (hasSync) ...[
+                  const SizedBox(height: 16),
+                  _buildLanSyncCard(theme),
+                ],
+                const SizedBox(height: 16),
+                _buildActionsRow(theme),
+                if (widget.fakeRig != null) ...[
+                  const SizedBox(height: 20),
+                  _buildFakeScenarioCard(theme, widget.fakeRig!),
+                ],
+                if (widget.fakePeersRig != null) ...[
+                  const SizedBox(height: 12),
+                  _buildFakePeersCard(theme, widget.fakePeersRig!),
+                ],
               ],
-              const SizedBox(height: 16),
-              _buildActionsRow(theme),
-              if (widget.fakeRig != null) ...[
-                const SizedBox(height: 20),
-                _buildFakeScenarioCard(theme, widget.fakeRig!),
-              ],
-              if (widget.fakePeersRig != null) ...[
-                const SizedBox(height: 12),
-                _buildFakePeersCard(theme, widget.fakePeersRig!),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -526,10 +535,7 @@ class _StatusScreenState extends State<StatusScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Fake LAN peers (--fake)',
-              style: theme.textTheme.titleSmall,
-            ),
+            Text('Fake LAN peers (--fake)', style: theme.textTheme.titleSmall),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,

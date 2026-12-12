@@ -81,8 +81,12 @@ class StatusController extends ChangeNotifier {
     syncCoordinator?.addListener(_onSyncChanged);
 
     _bleSub = bleDetector.snapshots.listen((snap) {
+      final prevAdapter = _ble.adapterState;
       _ble = snap;
       _recompute();
+      if (prevAdapter != 'on' && snap.adapterState == 'on' && _inForeground) {
+        unawaited(scanNow());
+      }
     });
     _midiSub = midiDetector.snapshots.listen((snap) {
       _midi = snap;

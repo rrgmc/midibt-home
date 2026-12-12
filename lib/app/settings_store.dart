@@ -58,8 +58,18 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     if (kIsWeb) return 'Web browser';
     try {
       final host = Platform.localHostname.trim();
-      if (host.isNotEmpty) return host;
+      final lower = host.toLowerCase();
+      if (host.isNotEmpty &&
+          lower != 'localhost' &&
+          lower != 'localhost.localdomain') {
+        return host;
+      }
     } catch (_) {}
+    if (Platform.isAndroid) return 'Android';
+    if (Platform.isIOS) return 'iOS';
+    if (Platform.isMacOS) return 'macOS';
+    if (Platform.isWindows) return 'Windows';
+    if (Platform.isLinux) return 'Linux';
     return Platform.operatingSystem;
   }
 
