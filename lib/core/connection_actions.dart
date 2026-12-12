@@ -118,20 +118,20 @@ String connectionHelpText(
   switch (status.kind) {
     case LocalStatusKind.heldByThisDeviceBle:
       if (actions.contains(ConnectionAction.release)) {
-        // A Uhost paired in system settings stays connected after Release
-        // (seen on iPadOS): only Forget there, or Bluetooth off, frees it.
-        final settings =
-            actions.contains(ConnectionAction.openBluetoothSettings)
-            ? 'tap Bluetooth settings and forget the WIDI Uhost there (the '
-                  'next Connect pairs it again), or turn off Bluetooth'
-            : 'turn off Bluetooth on this device';
         return 'Tap Release so another device can connect. If the Uhost does '
-            'not stay free, $settings. $_kForcePeripheralFallback';
+            'not stay free, turn off Bluetooth on this device. '
+            '$_kForcePeripheralFallback';
       }
       if (actions.contains(ConnectionAction.forget)) {
         return 'Tap Forget (this device drops the link and the pairing; pair '
             'again before the next Connect), turn off Bluetooth, or disconnect '
             'in your music app. $_kForcePeripheralFallback';
+      }
+      if (actions.contains(ConnectionAction.openBluetoothSettings)) {
+        // iOS: a paired Uhost stays connected until it is forgotten there.
+        return 'Tap Bluetooth settings and forget the WIDI Uhost there (the '
+            'next Connect pairs it again), or turn off Bluetooth. '
+            '$_kForcePeripheralFallback';
       }
       return status.helpText;
     case LocalStatusKind.free:

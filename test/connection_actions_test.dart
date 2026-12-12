@@ -138,21 +138,14 @@ void main() {
       );
     });
 
-    test(
-      'held here with Release and Bluetooth settings: names forgetting there',
-      () {
-        expect(
-          connectionHelpText(status(LocalStatusKind.heldByThisDeviceBle), [
-            ConnectionAction.release,
-            ConnectionAction.openBluetoothSettings,
-          ]),
-          allOf(
-            startsWith('Tap Release'),
-            contains('tap Bluetooth settings and forget the WIDI Uhost'),
-          ),
-        );
-      },
-    );
+    test('held here with only Bluetooth settings: names forgetting there', () {
+      expect(
+        connectionHelpText(status(LocalStatusKind.heldByThisDeviceBle), [
+          ConnectionAction.openBluetoothSettings,
+        ]),
+        startsWith('Tap Bluetooth settings and forget the WIDI Uhost'),
+      );
+    });
 
     test('held here without Release: names Forget when shown', () {
       expect(
