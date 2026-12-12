@@ -74,7 +74,12 @@ List<String> _bleReleaseSteps(String platform) {
 ///
 /// [holder] is the holder's entry in the latest host snapshot, or null when
 /// the holder is not known.
-List<String> requesterSteps({required DeviceSyncSnapshot? holder}) {
+///
+/// With [canConnect], this device can connect itself (the Connect button).
+List<String> requesterSteps({
+  required DeviceSyncSnapshot? holder,
+  bool canConnect = false,
+}) {
   final name = holder?.name ?? 'the device that holds it';
   final String ask;
   switch (holder?.link) {
@@ -88,8 +93,10 @@ List<String> requesterSteps({required DeviceSyncSnapshot? holder}) {
   }
   return [
     ask,
-    'When this app shows “Free”, connect from your music app’s Bluetooth '
-        'MIDI settings.',
+    canConnect
+        ? 'When this app shows “Free”, tap Connect.'
+        : 'When this app shows “Free”, connect from your music app’s '
+              'Bluetooth MIDI settings.',
   ];
 }
 

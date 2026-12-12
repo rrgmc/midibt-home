@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "ble_system_devices_channel.h"
+#include "connection_channel.h"
 #include "tray_shell.h"
 #include "win32_window.h"
 
@@ -35,6 +36,7 @@ class FlutterWindow : public Win32Window {
 
   // Passive WinRT channel for querying system-connected BLE MIDI devices.
   std::shared_ptr<BleSystemDevicesChannel> ble_system_devices_channel_;
+  std::shared_ptr<ConnectionChannel> connection_channel_;
 
   // Tray icon, close-to-tray, notifications and start at sign-in.
   std::unique_ptr<TrayShell> tray_shell_;

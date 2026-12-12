@@ -122,6 +122,25 @@ follow the connection rule. Platform code goes in `lib/platform/<os>/` and the n
 behind one `ConnectionManager` interface in `lib/connect/` (with a fake for `--fake`), kept apart
 from `lib/detect/` so detectors stay passive.
 
+Built so far (phase 6, first slice): `lib/core/connection_actions.dart` decides which buttons show
+for the status (Connect only while free, Release only while held here over Bluetooth, Forget asks
+first); `StatusController.runConnectionAction` runs one action at a time and cancels Connect after
+15 s; each native runner answers the `midibt_home/connection` channel and reports what it allows
+(`getCapabilities`), so a button the OS does not allow never shows. Implemented, not yet tried on
+hardware:
+
+| OS | Connect | Release | Pair | Forget | Settings |
+|---|---|---|---|---|---|
+| Android | `openBluetoothDevice`, `MidiDevice` kept open by the app | own link only | `createBond` | hidden `removeBond`, else settings | Bluetooth settings |
+| iOS | Apple's picker | `MIDIBluetoothDriverDisconnect` (16+) | via the picker | — | — |
+| macOS | Audio MIDI Setup Bluetooth window | `MIDIBluetoothDriverDisconnect` (13+) | via the window | — | Bluetooth settings, Audio MIDI Setup |
+| Windows | — (spike) | — (spike) | WinRT custom pairing | `UnpairAsync` | `ms-settings:bluetooth` |
+
+Not built yet: the Android `CompanionDeviceManager` association (Release on 17+, Forget on 16+), a
+foreground service if the Android link drops when the app goes away, Windows Connect/Release
+(old stack or Windows MIDI Services), and the Apple direct path. The spikes in
+`docs/test-matrix.md` decide them.
+
 The handover then reads: the requester taps "Request keyboard"; the holder taps **Release**; the
 requester sees the Uhost advertising and taps **Connect** (not automatic: the user may have
 changed their mind, and another device may be quicker).

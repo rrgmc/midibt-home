@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../core/connection_actions.dart';
 import '../core/handover.dart';
 import '../core/status_model.dart';
 import '../detect/fake_detectors.dart';
@@ -51,7 +52,11 @@ class _StatusScreenState extends State<StatusScreen>
     switch (outcome) {
       case OutgoingRequestOutcome.nowFree:
         message =
-            'The keyboard is free. Connect from your music app’s Bluetooth MIDI settings.';
+            widget.controller.connectionActions.contains(
+              ConnectionAction.connect,
+            )
+            ? 'The keyboard is free. Tap Connect to take it.'
+            : 'The keyboard is free. Connect from your music app’s Bluetooth MIDI settings.';
       case OutgoingRequestOutcome.nowHeldHere:
         message = 'This device has the keyboard now.';
       case OutgoingRequestOutcome.expired:
@@ -72,6 +77,117 @@ class _StatusScreenState extends State<StatusScreen>
     if (widget.controller.requestKeyboard()) {
       _lastAskedHolders = widget.controller.outgoingRequest!.holderNames;
     }
+  }
+
+  Future<void> _runConnectionAction(ConnectionAction action) async {
+    if (action == ConnectionAction.forget && !await _confirmForget()) return;
+    final result = await widget.controller.runConnectionAction(action);
+    if (!mounted) return;
+    final message = result.ok
+        ? result.message
+        : '${connectionActionLabel(action)} failed: '
+              '${result.message ?? 'unknown error'}';
+    if (message == null || message.isEmpty) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
+    );
+  }
+
+  Future<bool> _confirmForget() async {
+    final name = widget.controller.settings.uhostNameMatch;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Forget $name?'),
+        content: const Text(
+          'This device drops the link and removes the pairing. '
+          'Pair it again before the next Connect.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Forget'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  IconData _connectionActionIcon(ConnectionAction action) {
+    switch (action) {
+      case ConnectionAction.connect:
+        return Icons.bluetooth_connected;
+      case ConnectionAction.release:
+        return Icons.bluetooth_disabled;
+      case ConnectionAction.pair:
+        return Icons.link;
+      case ConnectionAction.forget:
+        return Icons.link_off;
+      case ConnectionAction.openBluetoothSettings:
+        return Icons.settings_bluetooth;
+      case ConnectionAction.openMidiSetup:
+        return Icons.piano;
+    }
+  }
+
+  /// Connection buttons: Connect / Release as filled buttons, the rest as
+  /// text buttons. With [primaryOnly], only Connect / Release and the
+  /// Bluetooth settings shortcut (for the holder's request card).
+  Widget? _buildConnectionActions({Color? accent, bool primaryOnly = false}) {
+    final controller = widget.controller;
+    final running = controller.runningConnectionAction;
+    final actions = controller.connectionActions
+        .where(
+          (a) =>
+              !primaryOnly ||
+              isPrimaryConnectionAction(a) ||
+              a == ConnectionAction.openBluetoothSettings,
+        )
+        .toList();
+    if (actions.isEmpty) return null;
+
+    Widget icon(ConnectionAction action) => running == action
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(_connectionActionIcon(action));
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final action in actions)
+          if (isPrimaryConnectionAction(action))
+            FilledButton.icon(
+              key: ValueKey('connection-${action.name}'),
+              style: accent == null
+                  ? null
+                  : FilledButton.styleFrom(backgroundColor: accent),
+              onPressed: running == null
+                  ? () => unawaited(_runConnectionAction(action))
+                  : null,
+              icon: icon(action),
+              label: Text(connectionActionLabel(action)),
+            )
+          else
+            TextButton.icon(
+              key: ValueKey('connection-${action.name}'),
+              onPressed: running == null
+                  ? () => unawaited(_runConnectionAction(action))
+                  : null,
+              icon: icon(action),
+              label: Text(connectionActionLabel(action)),
+            ),
+      ],
+    );
   }
 
   void _onControllerChanged() {
@@ -373,6 +489,11 @@ class _StatusScreenState extends State<StatusScreen>
               const SizedBox(height: 16),
               _buildRequestButton(visuals),
             ],
+            if (_buildConnectionActions(accent: visuals.accent)
+                case final actions?) ...[
+              const SizedBox(height: 16),
+              actions,
+            ],
           ],
         ),
       ),
@@ -466,12 +587,21 @@ class _StatusScreenState extends State<StatusScreen>
             ),
             const SizedBox(height: 12),
             _buildSteps(theme, steps, color: scheme.onTertiaryContainer),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: widget.controller.dismissIncomingRequest,
-                child: const Text('Dismiss'),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child:
+                      _buildConnectionActions(
+                        accent: scheme.tertiary,
+                        primaryOnly: true,
+                      ) ??
+                      const SizedBox.shrink(),
+                ),
+                TextButton(
+                  onPressed: widget.controller.dismissIncomingRequest,
+                  child: const Text('Dismiss'),
+                ),
+              ],
             ),
           ],
         ),
@@ -488,7 +618,12 @@ class _StatusScreenState extends State<StatusScreen>
         ? 'the holder'
         : request.holderNames.join(' and ');
     final steps = [
-      ...requesterSteps(holder: holders.length == 1 ? holders.single : null),
+      ...requesterSteps(
+        holder: holders.length == 1 ? holders.single : null,
+        canConnect: widget.controller.connectionManager.support.supports(
+          ConnectionAction.connect,
+        ),
+      ),
       kUhostButtonFallback,
     ];
     return Card(

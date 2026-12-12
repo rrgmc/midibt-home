@@ -6,6 +6,8 @@ import 'app/host_shell.dart';
 import 'app/settings_store.dart';
 import 'app/status_controller.dart';
 import 'app/status_screen.dart';
+import 'connect/connection_manager.dart';
+import 'connect/fake_connection_manager.dart';
 import 'core/app_settings.dart';
 import 'detect/ble_detector.dart';
 import 'detect/budpro_detector.dart';
@@ -65,6 +67,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
         ),
         syncCoordinator: sync,
         hostShell: hostShell,
+        connectionManager: FakeConnectionManager(rig: rig),
         ignoreAdapterOff: false,
       );
     } else {
@@ -74,6 +77,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
         settingsStore: SharedPreferencesSettingsStore(),
         syncCoordinator: SyncCoordinator(),
         hostShell: hostShell,
+        connectionManager: MethodChannelConnectionManager(),
       );
     }
   }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:midibt_home/app/settings_store.dart';
 import 'package:midibt_home/app/status_controller.dart';
 import 'package:midibt_home/app/status_screen.dart';
+import 'package:midibt_home/connect/fake_connection_manager.dart';
 import 'package:midibt_home/core/app_settings.dart';
 import 'package:midibt_home/detect/fake_detectors.dart';
 import 'package:midibt_home/sync/discovery.dart';
@@ -188,5 +189,59 @@ void main() {
     expect(find.text('Free'), findsOneWidget);
     expect(find.text('Devices on LAN'), findsOneWidget);
     expect(find.textContaining('Shared status unavailable'), findsOneWidget);
+  });
+
+  testWidgets('Connect and Release buttons hand the Uhost over on a tap', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 12, 10, 0, 0);
+    final rig = FakeHardwareRig(
+      initialScenario: FakeScenario.uhostFree,
+      clock: () => now,
+    );
+    final manager = FakeConnectionManager(rig: rig, delay: Duration.zero);
+    final controller = StatusController(
+      bleDetector: rig.ble,
+      midiDetector: rig.midi,
+      settingsStore: InMemorySettingsStore(
+        const AppSettings(deviceName: 'Test Desk'),
+      ),
+      connectionManager: manager,
+      ignoreAdapterOff: false,
+      clock: () => now,
+      enablePeriodicTimers: false,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatusScreen(controller: controller, fakeRig: rig),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(manager.calls, isEmpty, reason: 'nothing connects on start');
+
+    final connect = find.byKey(const ValueKey('connection-connect'));
+    expect(connect, findsOneWidget);
+    expect(find.byKey(const ValueKey('connection-release')), findsNothing);
+    await tester.tap(connect);
+    await tester.pumpAndSettle();
+    expect(find.text('This device has it (Bluetooth)'), findsOneWidget);
+
+    final release = find.byKey(const ValueKey('connection-release'));
+    expect(release, findsOneWidget);
+    expect(connect, findsNothing);
+    await tester.tap(release);
+    await tester.pumpAndSettle();
+    expect(find.text('Free'), findsOneWidget);
+
+    // Forget asks first; Cancel leaves it alone.
+    final forget = find.byKey(const ValueKey('connection-forget'));
+    await tester.ensureVisible(forget);
+    await tester.tap(forget);
+    await tester.pumpAndSettle();
+    expect(find.text('Forget WIDI Uhost?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(manager.calls, ['connect', 'release']);
   });
 }
