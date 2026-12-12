@@ -16,7 +16,21 @@ class MainActivity : FlutterActivity() {
                         contentResolver,
                         Settings.Global.DEVICE_NAME
                     )?.trim()
-                    val name = if (!globalName.isNullOrEmpty()) globalName else Build.MODEL
+                    val name = if (
+                        !globalName.isNullOrEmpty() &&
+                        !globalName.equals("localhost", ignoreCase = true)
+                    ) {
+                        globalName
+                    } else {
+                        val manufacturer = Build.MANUFACTURER?.trim().orEmpty()
+                        val model = Build.MODEL?.trim().orEmpty()
+                        when {
+                            model.isEmpty() -> manufacturer
+                            manufacturer.isEmpty() ||
+                                model.startsWith(manufacturer, ignoreCase = true) -> model
+                            else -> "${manufacturer.replaceFirstChar { it.uppercase() }} $model"
+                        }
+                    }
                     result.success(name)
                 } else {
                     result.notImplemented()

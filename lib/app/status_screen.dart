@@ -403,17 +403,26 @@ class _StatusScreenState extends State<StatusScreen>
     required bool isLocal,
   }) {
     final IconData platformIcon;
+    final String platformLabel;
     switch (device.platform.toLowerCase()) {
       case 'windows':
+        platformIcon = Icons.window;
+        platformLabel = 'Windows';
       case 'macos':
+        platformIcon = Icons.apple;
+        platformLabel = 'macOS';
+      case 'ios':
+        platformIcon = Icons.apple;
+        platformLabel = 'iOS / iPadOS';
+      case 'android':
+        platformIcon = Icons.android;
+        platformLabel = 'Android';
       case 'linux':
         platformIcon = Icons.computer;
-      case 'ios':
-        platformIcon = Icons.tablet_mac;
-      case 'android':
-        platformIcon = Icons.phone_android;
+        platformLabel = 'Linux';
       default:
         platformIcon = Icons.devices;
+        platformLabel = device.platform;
     }
 
     final String statusLabel;
@@ -441,12 +450,15 @@ class _StatusScreenState extends State<StatusScreen>
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Icon(
-            platformIcon,
-            size: 20,
-            color: device.stale
-                ? theme.colorScheme.outline
-                : theme.colorScheme.onSurface,
+          Tooltip(
+            message: platformLabel,
+            child: Icon(
+              platformIcon,
+              size: 20,
+              color: device.stale
+                  ? theme.colorScheme.outline
+                  : theme.colorScheme.onSurface,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
