@@ -1,1 +1,0 @@
-- A new app icon on every platform: two arrows passing a MIDI socket between devices. On Android 13 and later it follows the themed-icon setting.
