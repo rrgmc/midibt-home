@@ -176,6 +176,9 @@ class StatusController extends ChangeNotifier {
   ConnectionTarget get _connectionTarget =>
       ConnectionTarget(remoteId: _uhostRemoteId, name: _settings.uhostNameMatch);
 
+  /// The help text for the current status, naming the buttons shown.
+  String get helpText => connectionHelpText(_status, connectionActions);
+
   /// The connection buttons to show now, in display order.
   List<ConnectionAction> get connectionActions => availableConnectionActions(
     support: connectionManager.support,
@@ -265,7 +268,11 @@ class StatusController extends ChangeNotifier {
     );
     notifyListeners();
 
-    final steps = holderReleaseSteps(link: localLink, platform: _platformName);
+    final steps = holderReleaseSteps(
+      link: localLink,
+      platform: _platformName,
+      canRelease: connectionActions.contains(ConnectionAction.release),
+    );
     unawaited(
       hostShell
           .notify(title: '$fromName wants the keyboard', body: steps.first)

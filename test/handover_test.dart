@@ -72,6 +72,38 @@ void main() {
       );
     });
 
+    test('a holder with the Release button is told to tap it first', () {
+      for (final platform in ['android', 'ios', 'macos']) {
+        expect(
+          holderReleaseSteps(
+            link: DeviceLinkKind.ble,
+            platform: platform,
+            canRelease: true,
+          ).first,
+          'Tap Release.',
+        );
+      }
+      // Release never frees a Bud Pro link: unplugging does.
+      expect(
+        holderReleaseSteps(
+          link: DeviceLinkKind.budpro,
+          platform: 'android',
+          canRelease: true,
+        ).first,
+        contains('Unplug the WIDI Bud Pro'),
+      );
+    });
+
+    test('requester steps say to tap Connect when this device can', () {
+      expect(
+        requesterSteps(
+          holder: _device('PC', DeviceLinkKind.ble),
+          canConnect: true,
+        ).last,
+        contains('tap Connect'),
+      );
+    });
+
     test('requester steps name the holder and its link', () {
       expect(
         requesterSteps(holder: _device('iPad', DeviceLinkKind.ble)).first,
