@@ -1,6 +1,12 @@
+version: 0.12.0
 language: none
 stage: early
 features:
+  - ci
   - release
   - changelog
 release-environment: release
+# Flutter for four platforms: the generic templates cannot build it.
+custom:
+  - ci
+  - release
