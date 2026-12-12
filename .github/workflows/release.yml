@@ -18,8 +18,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Same SDK as ci.yml.
-  FLUTTER_VERSION: 3.50.1
   JAVA_VERSION: '21'
 
 jobs:
@@ -63,11 +61,7 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/setup-flutter
       - name: Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -113,11 +107,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/setup-flutter
       - run: flutter pub get
       - run: flutter build windows --release
       - name: Zip
@@ -139,11 +129,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/setup-flutter
       - run: flutter pub get
       - run: flutter build macos --release
       - name: Zip

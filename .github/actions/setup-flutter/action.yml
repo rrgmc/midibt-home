@@ -1,0 +1,41 @@
+# The Flutter SDK every CI and release job builds with: the one place its version is pinned.
+name: Set up Flutter
+description: Installs the pinned Flutter SDK (stable), with the pub cache.
+
+runs:
+  using: composite
+  steps:
+    # The Windows runner images no longer ship unzip, which flutter-action's setup.sh calls to
+    # unpack the SDK (subosito/flutter-action#408). This stand-in handles its one call,
+    # `unzip -q -o <archive> -d <dir>`, with Windows' own tar.exe. Drop it once the action is fixed.
+    - name: unzip for flutter-action (Windows)
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if command -v unzip > /dev/null; then exit 0; fi
+        bin=$(cygpath -u "$RUNNER_TEMP")/unzip-shim
+        mkdir -p "$bin"
+        cat > "$bin/unzip" <<'EOF'
+        #!/usr/bin/env bash
+        set -euo pipefail
+        dest=. archive=
+        while [ $# -gt 0 ]; do
+          case "$1" in
+            -q | -o) ;;
+            -d) dest=$2; shift ;;
+            *) archive=$1 ;;
+          esac
+          shift
+        done
+        mkdir -p "$dest"
+        "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$archive" -C "$dest"
+        EOF
+        chmod +x "$bin/unzip"
+        cygpath -w "$bin" >> "$GITHUB_PATH"
+
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: 3.50.1
+        cache: true
