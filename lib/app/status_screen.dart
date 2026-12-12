@@ -550,6 +550,9 @@ class _StatusScreenState extends State<StatusScreen>
       ...holderReleaseSteps(
         link: widget.controller.localLink,
         platform: widget.controller.platformName,
+        canRelease: widget.controller.connectionActions.contains(
+          ConnectionAction.release,
+        ),
       ),
       kUhostButtonFallback,
     ];
@@ -690,7 +693,10 @@ class _StatusScreenState extends State<StatusScreen>
               ],
             ),
             const SizedBox(height: 8),
-            Text(status.helpText, style: theme.textTheme.bodyMedium),
+            Text(
+              widget.controller.helpText,
+              style: theme.textTheme.bodyMedium,
+            ),
           ],
         ),
       ),

@@ -69,11 +69,11 @@ Buttons come from each runner's `getCapabilities` and the status (`lib/core/conn
 | Check | Windows | Android | iOS / iPadOS | macOS |
 |---|---|---|---|---|
 | **Nothing connects without a tap**: start, resume, a status change and a LAN request leave the link alone | **PASS (fake)**: unit and widget tests; a request card shows Release but runs nothing | _TODO_ | _TODO_ | _TODO_ |
-| **Connect** while free takes the Uhost; the status turns "This device has it" | n/a (spike) | _TODO_ | _TODO_ | _TODO_ |
+| **Connect** while free takes the Uhost; the status turns "This device has it" | n/a (spike) | **PASS (real)**: v0.2.0, after Forget on the Windows PC freed the Uhost. | _TODO_ | _TODO_ |
 | **Connect timeout**: with the Uhost off or taken, Connect fails after 15 s and nothing connects later | n/a | _TODO_ | n/a (OS picker) | n/a (OS window) |
-| **Release** drops the link and the Uhost advertises again within ~5 s, and stays free | n/a (spike) | _TODO_ | _TODO_ (does iPadOS reconnect at once?) | _TODO_ (does macOS reconnect at once?) |
-| **Pair** with the Uhost free | _TODO_ (does pairing leave the link up?) | _TODO_ | n/a | n/a |
-| **Forget** asks first, removes the pairing and drops the link | _TODO_ (does it drop a link held by Windows MIDI Services?) | _TODO_ (does Android allow `removeBond`?) | n/a | n/a |
+| **Release** drops the link and the Uhost advertises again within ~5 s, and stays free | n/a (spike) | **PASS (real)**: v0.2.0, the Windows PC could pair with the Uhost afterwards. _TODO_: time it, and check it stays free. | _TODO_ (does iPadOS reconnect at once?) | _TODO_ (does macOS reconnect at once?) |
+| **Pair** with the Uhost free | **PASS (real)** on the second try: v0.2.0, right after Release on the phone the first Pair failed (the message showed only a status number, since named), the second paired. Likely the Uhost was not advertising yet. _TODO_: does pairing leave the link up? | _TODO_ | n/a | n/a |
+| **Forget** asks first, removes the pairing and drops the link | **PASS (real)**: v0.2.0, Forget on the PC freed the Uhost and the phone could connect. _TODO_: was the link held by Windows MIDI Services or the old stack? | _TODO_ (does Android allow `removeBond`?) | n/a | n/a |
 | **Bluetooth settings / Audio MIDI Setup** open the right screen | _TODO_ | _TODO_ | n/a | _TODO_ |
 | **Full handover**: request → holder taps Release → requester taps Connect, no system settings | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
 

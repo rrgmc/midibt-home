@@ -105,3 +105,38 @@ String connectionActionLabel(ConnectionAction action) {
 /// than pairing or opening an OS screen (shown as a secondary button).
 bool isPrimaryConnectionAction(ConnectionAction action) =>
     action == ConnectionAction.connect || action == ConnectionAction.release;
+
+const String _kForcePeripheralFallback =
+    'Fallback: hold the Uhost button for 3 s (Force Peripheral).';
+
+/// The status card's help text, naming the connection buttons in [actions]
+/// when this device shows them; otherwise [status]'s own manual steps.
+String connectionHelpText(DerivedStatus status, List<ConnectionAction> actions) {
+  switch (status.kind) {
+    case LocalStatusKind.heldByThisDeviceBle:
+      if (actions.contains(ConnectionAction.release)) {
+        return 'Tap Release so another device can connect. If the Uhost does '
+            'not stay free, turn off Bluetooth on this device. '
+            '$_kForcePeripheralFallback';
+      }
+      if (actions.contains(ConnectionAction.forget)) {
+        return 'Tap Forget (this device drops the link and the pairing; pair '
+            'again before the next Connect), turn off Bluetooth, or disconnect '
+            'in your music app. $_kForcePeripheralFallback';
+      }
+      return status.helpText;
+    case LocalStatusKind.free:
+      if (actions.contains(ConnectionAction.connect)) {
+        return 'Tap Connect to take it on this device, or connect from any '
+            'device’s Bluetooth MIDI or music app settings.';
+      }
+      return status.helpText;
+    case LocalStatusKind.heldByThisDeviceBudPro:
+    case LocalStatusKind.takenByKnownDevice:
+    case LocalStatusKind.multipleHolders:
+    case LocalStatusKind.takenByOtherOrOff:
+    case LocalStatusKind.unknown:
+      return status.helpText;
+  }
+}
+

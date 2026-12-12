@@ -16,11 +16,20 @@ const String kUhostButtonFallback =
 /// Steps the device that holds the interface should take to release it.
 ///
 /// [link] is how this device holds it; [platform] is
-/// `Platform.operatingSystem` of this device.
+/// `Platform.operatingSystem` of this device. With [canRelease], this device
+/// shows the Release button, which comes first.
 List<String> holderReleaseSteps({
   required DeviceLinkKind link,
   required String platform,
+  bool canRelease = false,
 }) {
+  if (canRelease && link != DeviceLinkKind.budpro) {
+    return const [
+      'Tap Release.',
+      'If the other device does not see the Uhost as free, turn off Bluetooth '
+          'on this device.',
+    ];
+  }
   switch (link) {
     case DeviceLinkKind.budpro:
       return const [

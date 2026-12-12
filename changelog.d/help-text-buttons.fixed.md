@@ -1,0 +1,1 @@
+- The "How to free it" help and the request card name the Connect, Release and Forget buttons when this device shows them, instead of only the manual steps.

@@ -222,6 +222,7 @@ void main() {
 
     final connect = find.byKey(const ValueKey('connection-connect'));
     expect(connect, findsOneWidget);
+    expect(find.textContaining('Tap Connect to take it'), findsOneWidget);
     expect(find.byKey(const ValueKey('connection-release')), findsNothing);
     await tester.tap(connect);
     await tester.pumpAndSettle();
@@ -229,6 +230,7 @@ void main() {
 
     final release = find.byKey(const ValueKey('connection-release'));
     expect(release, findsOneWidget);
+    expect(find.textContaining('Tap Release so another'), findsOneWidget);
     expect(connect, findsNothing);
     await tester.tap(release);
     await tester.pumpAndSettle();

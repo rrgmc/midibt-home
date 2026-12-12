@@ -118,6 +118,62 @@ void main() {
     });
   });
 
+  group('connectionHelpText', () {
+    DerivedStatus status(LocalStatusKind kind) => DerivedStatus(
+      kind: kind,
+      severity: StatusSeverity.grey,
+      title: 't',
+      detail: 'd',
+      helpText: 'manual steps',
+      budProStatus: BudProLinkStatus.absent,
+      derivedAt: DateTime(2026),
+    );
+
+    test('held here: names Release when shown', () {
+      expect(
+        connectionHelpText(status(LocalStatusKind.heldByThisDeviceBle), [
+          ConnectionAction.release,
+          ConnectionAction.forget,
+        ]),
+        startsWith('Tap Release'),
+      );
+    });
+
+    test('held here without Release: names Forget when shown', () {
+      expect(
+        connectionHelpText(status(LocalStatusKind.heldByThisDeviceBle), [
+          ConnectionAction.forget,
+          ConnectionAction.openBluetoothSettings,
+        ]),
+        startsWith('Tap Forget'),
+      );
+    });
+
+    test('free: names Connect when shown', () {
+      expect(
+        connectionHelpText(status(LocalStatusKind.free), [
+          ConnectionAction.connect,
+        ]),
+        startsWith('Tap Connect'),
+      );
+    });
+
+    test('without buttons, the manual steps stay', () {
+      for (final kind in LocalStatusKind.values) {
+        expect(connectionHelpText(status(kind), const []), 'manual steps');
+      }
+    });
+
+    test('taken elsewhere: Forget here does not free it', () {
+      expect(
+        connectionHelpText(status(LocalStatusKind.takenByOtherOrOff), [
+          ConnectionAction.forget,
+        ]),
+        'manual steps',
+      );
+    });
+  });
+
   group('MethodChannelConnectionManager', () {
     const channel = MethodChannel('test/connection');
     final calls = <MethodCall>[];
