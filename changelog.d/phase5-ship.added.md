@@ -4,4 +4,4 @@
   on the network.
 - Request the keyboard from the device that holds it; the holder gets a prompt with the steps.
 - Windows: tray icon, close to tray, notifications and start at sign-in.
-- Downloads for Android (APK), Windows (zip) and macOS (zip) on each GitHub release.
+- Downloads for Android (APK), Windows (zip) and macOS (notarized disk image) on each GitHub release.

@@ -152,8 +152,8 @@ This is best effort, because no app can drop a Bluetooth link that the OS or ano
   `windows/**`, `lib/platform/windows/**`. Everything runs on master, before releases and on
   `pubspec.lock` / workflow changes. Runs are named `PR #<n>: <title>`, with one `CI result` check.
 - Release on `vX.Y.Z`: CI fails unless the `pubspec.yaml` version matches the tag. Outputs: signed
-  Android APK (keystore in the `release` environment), Windows zip (MSIX later), macOS zip
-  (notarization later). iOS goes to TestFlight by hand at first; App Store Connect API key secrets
+  Android APK (keystore in the `release` environment), Windows zip (MSIX later), macOS disk image
+  (signed and notarized). iOS goes to TestFlight by hand at first; App Store Connect API key secrets
   come later.
 
 ## Folder layout
