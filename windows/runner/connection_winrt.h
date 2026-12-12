@@ -15,9 +15,11 @@ struct ConnectionOutcome {
 // Bluetooth address.
 std::optional<uint64_t> ParseBluetoothAddress(const std::string& remote_id);
 
-// Pairs this PC with the BLE device at |address| (Just Works / confirm only).
-// Runs only from a user's tap. Must be called from a non-STA worker thread.
-ConnectionOutcome PairBleDevice(uint64_t address);
+// Connect on Windows: pairs this PC with the BLE device at |address| (Just
+// Works / confirm only); Windows MIDI Services then connects a paired Uhost on
+// its own. Cancels the pairing after |timeout_ms|. Runs only from a user's tap.
+// Must be called from a non-STA worker thread.
+ConnectionOutcome PairBleDevice(uint64_t address, uint32_t timeout_ms);
 
 // Removes the pairing with the BLE device at |address|, which also drops the
 // link. Runs only from a user's tap. Must be called from a non-STA worker

@@ -136,16 +136,20 @@ class _StatusScreenState extends State<StatusScreen>
   }
 
   /// Connection buttons: Connect / Release as filled buttons, the rest as
-  /// text buttons. With [primaryOnly], only Connect / Release and the
-  /// Bluetooth settings shortcut (for the holder's request card).
+  /// text buttons. With [primaryOnly], only Connect / Release, Forget where
+  /// there is no Release (Windows), and the Bluetooth settings shortcut (for
+  /// the holder's request card).
   Widget? _buildConnectionActions({Color? accent, bool primaryOnly = false}) {
     final controller = widget.controller;
     final running = controller.runningConnectionAction;
-    final actions = controller.connectionActions
+    final all = controller.connectionActions;
+    final noRelease = !all.contains(ConnectionAction.release);
+    final actions = all
         .where(
           (a) =>
               !primaryOnly ||
               isPrimaryConnectionAction(a) ||
+              (noRelease && a == ConnectionAction.forget) ||
               a == ConnectionAction.openBluetoothSettings,
         )
         .toList();
@@ -552,6 +556,9 @@ class _StatusScreenState extends State<StatusScreen>
         platform: widget.controller.platformName,
         canRelease: widget.controller.connectionActions.contains(
           ConnectionAction.release,
+        ),
+        canForget: widget.controller.connectionActions.contains(
+          ConnectionAction.forget,
         ),
       ),
       kUhostButtonFallback,

@@ -17,9 +17,10 @@
 constexpr UINT kConnectionCallbackMessage = WM_APP + 103;
 
 // Connection actions on channel `midibt_home/connection` (see
-// lib/connect/connection_manager.dart): Pair, Forget and Open Bluetooth
-// settings. Every call comes from a user's tap in the app. Connect and Release
-// wait for the phase 6 spike on Windows (see docs/plan.md).
+// lib/connect/connection_manager.dart): Connect (pairs the Uhost; Windows MIDI
+// Services then connects it on its own), Forget and Open Bluetooth settings.
+// Every call comes from a user's tap in the app. No Release yet: see
+// docs/test-matrix.md.
 class ConnectionChannel
     : public std::enable_shared_from_this<ConnectionChannel> {
  public:
@@ -48,6 +49,7 @@ class ConnectionChannel
     std::weak_ptr<ConnectionChannel> channel;
     Operation operation;
     uint64_t address;
+    uint32_t timeout_ms;
     Result result;
   };
 

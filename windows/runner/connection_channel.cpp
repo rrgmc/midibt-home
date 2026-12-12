@@ -9,6 +9,7 @@
 namespace {
 
 constexpr char kChannelName[] = "midibt_home/connection";
+constexpr uint32_t kDefaultTimeoutMs = 15000;
 
 flutter::EncodableValue OutcomeValue(bool ok, const std::string& message) {
   flutter::EncodableMap map;
@@ -74,11 +75,14 @@ void ConnectionChannel::HandleMethodCall(
   if (method == "getCapabilities") {
     flutter::EncodableMap map;
     map[flutter::EncodableValue("actions")] =
-        Names({"pair", "forget", "openBluetoothSettings"});
-    map[flutter::EncodableValue("needTarget")] = Names({"pair", "forget"});
+        Names({"connect", "forget", "openBluetoothSettings"});
+    map[flutter::EncodableValue("needTarget")] = Names({"connect", "forget"});
     result->Success(flutter::EncodableValue(std::move(map)));
-  } else if (method == "pair") {
+  } else if (method == "connect") {
     RunInBackground(Operation::kPair, call.arguments(), std::move(result));
+  } else if (method == "cancelConnect") {
+    // The pairing cancels itself at the timeout Dart passed to connect.
+    result->Success(OutcomeValue(true, ""));
   } else if (method == "forget") {
     RunInBackground(Operation::kUnpair, call.arguments(), std::move(result));
   } else if (method == "openBluetoothSettings") {
@@ -98,11 +102,18 @@ void ConnectionChannel::RunInBackground(
     Operation operation, const flutter::EncodableValue* arguments,
     Result result) {
   std::string remote_id;
+  uint32_t timeout_ms = kDefaultTimeoutMs;
   if (const auto* args = std::get_if<flutter::EncodableMap>(arguments)) {
     const auto it = args->find(flutter::EncodableValue("remoteId"));
     if (it != args->end()) {
       if (const auto* value = std::get_if<std::string>(&it->second)) {
         remote_id = *value;
+      }
+    }
+    const auto timeout = args->find(flutter::EncodableValue("timeoutMs"));
+    if (timeout != args->end()) {
+      if (const auto* value = std::get_if<int32_t>(&timeout->second)) {
+        if (*value > 0) timeout_ms = static_cast<uint32_t>(*value);
       }
     }
   }
@@ -114,8 +125,8 @@ void ConnectionChannel::RunInBackground(
     return;
   }
 
-  auto* work =
-      new WorkItem{weak_from_this(), operation, *address, std::move(result)};
+  auto* work = new WorkItem{weak_from_this(), operation, *address, timeout_ms,
+                            std::move(result)};
   if (!::QueueUserWorkItem(&ConnectionChannel::WorkerProc, work,
                            WT_EXECUTEDEFAULT)) {
     Result failed = std::move(work->result);
@@ -127,7 +138,8 @@ void ConnectionChannel::RunInBackground(
 DWORD WINAPI ConnectionChannel::WorkerProc(LPVOID param) {
   std::unique_ptr<WorkItem> work(static_cast<WorkItem*>(param));
   ConnectionOutcome outcome = work->operation == Operation::kPair
-                                  ? PairBleDevice(work->address)
+                                  ? PairBleDevice(work->address,
+                                                  work->timeout_ms)
                                   : UnpairBleDevice(work->address);
   if (auto channel = work->channel.lock()) {
     channel->EnqueueCompletion(std::move(work->result), std::move(outcome));
