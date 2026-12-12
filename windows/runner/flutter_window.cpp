@@ -28,6 +28,8 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   ble_system_devices_channel_ = BleSystemDevicesChannel::Register(
       flutter_controller_->engine()->messenger(), GetHandle());
+  connection_channel_ = ConnectionChannel::Register(
+      flutter_controller_->engine()->messenger(), GetHandle());
   tray_shell_ = std::make_unique<TrayShell>(GetHandle(), start_hidden_);
   tray_shell_->RegisterChannel(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
@@ -52,6 +54,10 @@ void FlutterWindow::OnDestroy() {
   if (ble_system_devices_channel_) {
     ble_system_devices_channel_->Invalidate();
     ble_system_devices_channel_.reset();
+  }
+  if (connection_channel_) {
+    connection_channel_->Invalidate();
+    connection_channel_.reset();
   }
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -86,6 +92,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case kBleSystemDevicesCallbackMessage:
       if (ble_system_devices_channel_) {
         ble_system_devices_channel_->ProcessPendingCallbacks();
+      }
+      return 0;
+    case kConnectionCallbackMessage:
+      if (connection_channel_) {
+        connection_channel_->ProcessPendingCallbacks();
       }
       return 0;
     case WM_FONTCHANGE:

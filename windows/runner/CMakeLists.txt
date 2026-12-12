@@ -8,6 +8,7 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
   "ble_system_devices_channel.cpp"
+  "connection_channel.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "tray_shell.cpp"
@@ -18,11 +19,12 @@ add_executable(${BINARY_NAME} WIN32
   "runner.exe.manifest"
 )
 
-# Separate static library for C++/WinRT BLE system-device queries so it can
-# compile with C++ exceptions enabled (required by winrt::hresult_error)
+# Separate static library for C++/WinRT BLE system-device queries and pairing
+# (connection_winrt.cpp), so it can compile with C++ exceptions enabled (required by winrt::hresult_error)
 # without altering the runner target's standard _HAS_EXCEPTIONS=0 setting.
 add_library(ble_system_devices_winrt STATIC
   "ble_system_devices_winrt.cpp"
+  "connection_winrt.cpp"
 )
 # C++20: under C++17, C++/WinRT includes <experimental/coroutine>, which MSVC 14.5x rejects (STL1011).
 target_compile_features(ble_system_devices_winrt PRIVATE cxx_std_20)
