@@ -166,6 +166,27 @@ void main() {
       );
     });
 
+    test('Apple free: Connect pairs, and the OS takes it back', () {
+      for (final platform in ['ios', 'macos']) {
+        expect(
+          connectionHelpText(
+            status(LocalStatusKind.free),
+            [ConnectionAction.connect],
+            platform: platform,
+          ),
+          contains('until you forget it'),
+        );
+      }
+      expect(
+        connectionHelpText(
+          status(LocalStatusKind.free),
+          [ConnectionAction.connect],
+          platform: 'android',
+        ),
+        startsWith('Tap Connect to take it'),
+      );
+    });
+
     test('without buttons, the manual steps stay', () {
       for (final kind in LocalStatusKind.values) {
         expect(connectionHelpText(status(kind), const []), 'manual steps');

@@ -111,10 +111,16 @@ const String _kForcePeripheralFallback =
 
 /// The status card's help text, naming the connection buttons in [actions]
 /// when this device shows them; otherwise [status]'s own manual steps.
+///
+/// [platform] is `Platform.operatingSystem`. On iOS and macOS the Uhost asks
+/// to pair when it connects, and the OS then takes a paired Uhost back
+/// whenever it is free, until it is forgotten in Bluetooth settings.
 String connectionHelpText(
   DerivedStatus status,
-  List<ConnectionAction> actions,
-) {
+  List<ConnectionAction> actions, {
+  String platform = '',
+}) {
+  final apple = const {'ios', 'macos'}.contains(platform.toLowerCase());
   switch (status.kind) {
     case LocalStatusKind.heldByThisDeviceBle:
       if (actions.contains(ConnectionAction.release)) {
@@ -135,6 +141,11 @@ String connectionHelpText(
       }
       return status.helpText;
     case LocalStatusKind.free:
+      if (apple && actions.contains(ConnectionAction.connect)) {
+        return 'Tap Connect, pick the WIDI Uhost and accept the pairing '
+            'request. This device then takes it back whenever it is free, '
+            'until you forget it in Bluetooth settings.';
+      }
       if (actions.contains(ConnectionAction.connect)) {
         return 'Tap Connect to take it on this device, or connect from any '
             'device’s Bluetooth MIDI or music app settings.';

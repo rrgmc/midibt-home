@@ -191,7 +191,10 @@ final class ConnectionChannel {
     )
     navigation.modalPresentationStyle = .formSheet
     top.present(navigation, animated: true)
-    return ["ok": true, "message": "Tap the WIDI Uhost in the list, then Done."]
+    return [
+      "ok": true,
+      "message": "Tap the WIDI Uhost in the list, accept the pairing request, then Done.",
+    ]
   }
 
   private func openBluetoothSettings(result: @escaping FlutterResult) {
