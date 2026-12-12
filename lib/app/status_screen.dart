@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../core/handover.dart';
 import '../core/status_model.dart';
 import '../detect/fake_detectors.dart';
 import '../sync/host_client.dart';
@@ -32,12 +33,45 @@ class StatusScreen extends StatefulWidget {
 
 class _StatusScreenState extends State<StatusScreen>
     with WidgetsBindingObserver {
+  StreamSubscription<OutgoingRequestOutcome>? _outcomeSub;
+  List<String> _lastAskedHolders = const [];
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_onControllerChanged);
+    _outcomeSub = widget.controller.outgoingOutcomes.listen(_onOutcome);
     unawaited(widget.controller.start());
+  }
+
+  void _onOutcome(OutgoingRequestOutcome outcome) {
+    if (!mounted) return;
+    final String message;
+    switch (outcome) {
+      case OutgoingRequestOutcome.nowFree:
+        message =
+            'The keyboard is free. Connect from your music app’s Bluetooth MIDI settings.';
+      case OutgoingRequestOutcome.nowHeldHere:
+        message = 'This device has the keyboard now.';
+      case OutgoingRequestOutcome.expired:
+        final who = _lastAskedHolders.isEmpty
+            ? 'the holder'
+            : _lastAskedHolders.join(' and ');
+        message =
+            'No answer from $who. Hold the Uhost button for 3 s to free it.';
+      case OutgoingRequestOutcome.pending:
+        return;
+    }
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 8)),
+    );
+  }
+
+  void _requestKeyboard() {
+    if (widget.controller.requestKeyboard()) {
+      _lastAskedHolders = widget.controller.outgoingRequest!.holderNames;
+    }
   }
 
   void _onControllerChanged() {
@@ -58,6 +92,7 @@ class _StatusScreenState extends State<StatusScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
+    unawaited(_outcomeSub?.cancel());
     unawaited(widget.fakePeersRig?.dispose());
     widget.fakeRig?.dispose();
     widget.controller.dispose();
@@ -122,12 +157,23 @@ class _StatusScreenState extends State<StatusScreen>
     }
   }
 
-  void _openSettings() {
-    Navigator.of(context).push(
+  Future<void> _openSettings() async {
+    final shell = widget.controller.hostShell;
+    var startAtLogin = false;
+    if (shell.supportsTray) {
+      try {
+        startAtLogin = await shell.getStartAtLogin();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsScreen(
           initialSettings: widget.controller.settings,
           onSave: widget.controller.updateSettings,
+          showTrayOptions: shell.supportsTray,
+          initialStartAtLogin: startAtLogin,
+          onStartAtLoginChanged: shell.setStartAtLogin,
         ),
       ),
     );
@@ -190,9 +236,22 @@ class _StatusScreenState extends State<StatusScreen>
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (widget.controller.incomingRequest != null) ...[
+                  _buildIncomingRequestCard(
+                    theme,
+                    widget.controller.incomingRequest!,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 _buildStatusCard(theme, status, visuals),
                 const SizedBox(height: 16),
-                _buildHelpCard(theme, status),
+                if (widget.controller.outgoingRequest != null)
+                  _buildOutgoingRequestCard(
+                    theme,
+                    widget.controller.outgoingRequest!,
+                  )
+                else
+                  _buildHelpCard(theme, status),
                 if (hasSync) ...[
                   const SizedBox(height: 16),
                   _buildLanSyncCard(theme),
@@ -309,6 +368,159 @@ class _StatusScreenState extends State<StatusScreen>
                   ),
                 ),
               ],
+            ),
+            if (widget.controller.canRequestKeyboard) ...[
+              const SizedBox(height: 16),
+              _buildRequestButton(visuals),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRequestButton(_StatusVisuals visuals) {
+    final controller = widget.controller;
+    final pending = controller.outgoingRequest != null;
+    final coolingDown = controller.requestCoolingDown;
+    final holders = controller.remoteHolders.map((d) => d.name).join(' and ');
+    final String label;
+    if (coolingDown) {
+      label = 'Request sent';
+    } else if (pending) {
+      label = 'Ask $holders again';
+    } else {
+      label = 'Request keyboard from $holders';
+    }
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: visuals.accent),
+      onPressed: coolingDown ? null : _requestKeyboard,
+      icon: Icon(coolingDown ? Icons.check : Icons.front_hand_outlined),
+      label: Text(label),
+    );
+  }
+
+  Widget _buildSteps(ThemeData theme, List<String> steps, {Color? color}) {
+    final style = theme.textTheme.bodyMedium?.copyWith(color: color);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 22, child: Text('${i + 1}.', style: style)),
+                Expanded(child: Text(steps[i], style: style)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildIncomingRequestCard(
+    ThemeData theme,
+    IncomingKeyboardRequest request,
+  ) {
+    final scheme = theme.colorScheme;
+    final steps = [
+      ...holderReleaseSteps(
+        link: widget.controller.localLink,
+        platform: widget.controller.platformName,
+      ),
+      kUhostButtonFallback,
+    ];
+    return Card(
+      color: scheme.tertiaryContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.tertiary, width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.front_hand, color: scheme.onTertiaryContainer),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${request.fromDeviceName} wants the keyboard',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: scheme.onTertiaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  _fmtHourMinute(request.receivedAt),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onTertiaryContainer,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _buildSteps(theme, steps, color: scheme.onTertiaryContainer),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: widget.controller.dismissIncomingRequest,
+                child: const Text('Dismiss'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOutgoingRequestCard(
+    ThemeData theme,
+    OutgoingKeyboardRequest request,
+  ) {
+    final holders = widget.controller.remoteHolders;
+    final names = request.holderNames.isEmpty
+        ? 'the holder'
+        : request.holderNames.join(' and ');
+    final steps = [
+      ...requesterSteps(holder: holders.length == 1 ? holders.single : null),
+      kUhostButtonFallback,
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.hourglass_top,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Asked $names at ${_fmtHourMinute(request.sentAt)}',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _buildSteps(theme, steps),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: widget.controller.cancelOutgoingRequest,
+                child: const Text('Cancel'),
+              ),
             ),
           ],
         ),
@@ -600,6 +812,19 @@ class _StatusScreenState extends State<StatusScreen>
                     },
                   ),
               ],
+            ),
+            const SizedBox(height: 8),
+            ActionChip(
+              avatar: const Icon(Icons.front_hand_outlined, size: 18),
+              label: const Text('MacBook asks for the keyboard'),
+              onPressed: peersRig.isActive(FakeLanPeerPreset.macbookFree)
+                  ? () => peersRig.requestFrom(FakeLanPeerPreset.macbookFree)
+                  : null,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Holding peers release the keyboard 2 s after a request.',
+              style: theme.textTheme.bodySmall,
             ),
           ],
         ),

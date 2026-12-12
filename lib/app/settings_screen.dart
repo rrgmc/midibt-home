@@ -10,10 +10,18 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.initialSettings,
     required this.onSave,
+    this.showTrayOptions = false,
+    this.initialStartAtLogin = false,
+    this.onStartAtLoginChanged,
   });
 
   final AppSettings initialSettings;
   final Future<void> Function(AppSettings settings) onSave;
+
+  /// Shows the tray and start-at-login switches (Windows only).
+  final bool showTrayOptions;
+  final bool initialStartAtLogin;
+  final Future<void> Function(bool enabled)? onStartAtLoginChanged;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -27,6 +35,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _listenToBudPro;
   late bool _syncEnabled;
   late bool _hostMode;
+  late bool _closeToTray;
+  late bool _startAtLogin;
   String? _rememberedUhostId;
   bool _saving = false;
 
@@ -48,6 +58,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _listenToBudPro = widget.initialSettings.listenToBudPro;
     _syncEnabled = widget.initialSettings.syncEnabled;
     _hostMode = widget.initialSettings.hostMode;
+    _closeToTray = widget.initialSettings.closeToTray;
+    _startAtLogin = widget.initialStartAtLogin;
     _rememberedUhostId = widget.initialSettings.rememberedUhostRemoteId;
   }
 
@@ -84,8 +96,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       syncPort: syncPort,
       manualHostAddress: manualHost.isEmpty ? null : manualHost,
       clearManualHostAddress: manualHost.isEmpty,
+      closeToTray: _closeToTray,
     );
     await widget.onSave(next);
+    if (widget.showTrayOptions &&
+        _startAtLogin != widget.initialStartAtLogin) {
+      await widget.onStartAtLoginChanged?.call(_startAtLogin);
+    }
     if (!mounted) return;
     setState(() => _saving = false);
     Navigator.of(context).pop();
@@ -202,6 +219,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 border: OutlineInputBorder(),
               ),
               textInputAction: TextInputAction.done,
+            ),
+          ],
+          if (widget.showTrayOptions) ...[
+            const Divider(height: 28),
+            Text('Windows', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Keep running in the tray'),
+              subtitle: const Text(
+                'Closing the window hides it to the notification area, so the '
+                'host and keyboard requests keep working. Quit from the tray menu.',
+              ),
+              value: _closeToTray,
+              onChanged: (value) => setState(() => _closeToTray = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Start at sign-in'),
+              subtitle: const Text(
+                'Starts hidden in the tray when you sign in to Windows.',
+              ),
+              value: _startAtLogin,
+              onChanged: (value) => setState(() => _startAtLogin = value),
             ),
           ],
           const SizedBox(height: 24),

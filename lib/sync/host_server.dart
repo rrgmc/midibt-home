@@ -162,6 +162,10 @@ class SyncHostServer {
     final targetIds = snapshot.holders.toSet();
     if (targetIds.isEmpty) return;
 
+    // A device never asks itself (it may be a stale holder that just released).
+    targetIds.remove(message.fromDeviceId);
+    if (targetIds.isEmpty) return;
+
     final encoded = message.encode();
     for (final session in _sessions) {
       if (session.deviceId != null && targetIds.contains(session.deviceId)) {

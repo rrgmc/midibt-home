@@ -94,6 +94,12 @@ is in the foreground. Nothing runs in the background in the POC.
 
 ### Handing over ("request keyboard")
 
+Built in phase 4 (`lib/core/handover.dart` for the steps, `StatusController` for the request
+state, `windows/runner/tray_shell.cpp` for the tray). The host forwards a request only to holders
+other than the sender. A request clears when the holder releases, or after 5 minutes; the
+requester can ask again after 10 s. Only Windows shows a system notification (the tray balloon);
+other platforms show the in-app card, since nothing runs in the background in the POC.
+
 This is best effort, because no app can drop a Bluetooth link that the OS or another app holds:
 
 - the holder device shows a prompt or notification: "\<device\> wants the keyboard", with the

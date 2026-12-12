@@ -455,12 +455,20 @@ class FakeLanPeersRig {
 
   final SyncCoordinator _coordinator;
   final Map<FakeLanPeerPreset, SyncHostClient> _active = {};
+  final Map<FakeLanPeerPreset, StreamSubscription<RequestKeyboardMessage>>
+  _requestSubs = {};
 
   bool isActive(FakeLanPeerPreset preset) => _active.containsKey(preset);
+
+  /// Makes [preset] send a `request_keyboard` to the current holder.
+  void requestFrom(FakeLanPeerPreset preset) {
+    _active[preset]?.sendRequestKeyboard();
+  }
 
   Future<void> toggle(FakeLanPeerPreset preset) async {
     final existing = _active.remove(preset);
     if (existing != null) {
+      await _requestSubs.remove(preset)?.cancel();
       await existing.dispose();
       return;
     }
@@ -472,6 +480,25 @@ class FakeLanPeersRig {
       initialReconnectDelay: const Duration(milliseconds: 200),
     );
     _active[preset] = client;
+
+    // A holding peer releases (and sees the Uhost advertising) 2 s after a
+    // request, so the requester's flow can be watched end to end.
+    _requestSubs[preset] = client.keyboardRequests.listen((_) {
+      Timer(const Duration(seconds: 2), () {
+        if (_active[preset] != client) return;
+        final now = DateTime.now().toUtc();
+        client.updateLocalStatus(
+          StatusMessage(
+            deviceId: preset.deviceId,
+            link: DeviceLinkKind.none,
+            budproActive: false,
+            uhostAdvertSeenAt: now,
+            btState: 'on',
+            at: now,
+          ),
+        );
+      });
+    });
 
     client.updateIdentity(
       HelloMessage(
@@ -523,6 +550,10 @@ class FakeLanPeersRig {
   }
 
   Future<void> dispose() async {
+    for (final sub in _requestSubs.values) {
+      await sub.cancel();
+    }
+    _requestSubs.clear();
     final clients = _active.values.toList();
     _active.clear();
     for (final client in clients) {

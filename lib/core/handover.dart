@@ -1,0 +1,135 @@
+import '../sync/protocol.dart';
+
+/// How long a received or sent keyboard request stays on screen if nothing
+/// changes (the holder does not release, or the requester never sees it free).
+const Duration kHandoverRequestTimeout = Duration(minutes: 5);
+
+/// Minimum gap between two requests from the same device, so a double tap does
+/// not ping the holder twice.
+const Duration kHandoverResendCooldown = Duration(seconds: 10);
+
+/// Fallback that always works: Force Peripheral on the Uhost drops every link.
+const String kUhostButtonFallback =
+    'If that does not work, hold the button on the WIDI Uhost for 3 seconds '
+    '(Force Peripheral drops every connection).';
+
+/// Steps the device that holds the interface should take to release it.
+///
+/// [link] is how this device holds it; [platform] is
+/// `Platform.operatingSystem` of this device.
+List<String> holderReleaseSteps({
+  required DeviceLinkKind link,
+  required String platform,
+}) {
+  switch (link) {
+    case DeviceLinkKind.budpro:
+      return const [
+        'Unplug the WIDI Bud Pro from this device.',
+        'Keep it unplugged until the other device has connected: the Bud Pro '
+            'links to the Uhost again whenever it gets power.',
+      ];
+    case DeviceLinkKind.ble:
+    case DeviceLinkKind.none:
+      return _bleReleaseSteps(platform);
+  }
+}
+
+List<String> _bleReleaseSteps(String platform) {
+  switch (platform.toLowerCase()) {
+    case 'ios':
+      return const [
+        'Turn off Bluetooth in Settings → Bluetooth.',
+        'Or disconnect the WIDI Uhost in your music app’s Bluetooth MIDI '
+            'settings.',
+        'Keep Bluetooth off until the other device has connected: iPadOS '
+            'reconnects automatically.',
+      ];
+    case 'macos':
+      return const [
+        'Turn off Bluetooth in Control Center.',
+        'Or disconnect the WIDI Uhost in Audio MIDI Setup → MIDI Studio → '
+            'Bluetooth.',
+        'Keep Bluetooth off until the other device has connected: macOS '
+            'reconnects automatically.',
+      ];
+    case 'windows':
+      return const [
+        'Turn off Bluetooth in Quick Settings (Win + A).',
+        'Or close the music app or DAW that uses the WIDI Uhost.',
+      ];
+    case 'android':
+      return const [
+        'Turn off Bluetooth in Quick Settings.',
+        'Or disconnect the WIDI Uhost in your music app.',
+      ];
+    default:
+      return const [
+        'Turn off Bluetooth on this device.',
+        'Or disconnect the WIDI Uhost in your music app.',
+      ];
+  }
+}
+
+/// Steps shown to the device that asked for the keyboard.
+///
+/// [holder] is the holder's entry in the latest host snapshot, or null when
+/// the holder is not known.
+List<String> requesterSteps({required DeviceSyncSnapshot? holder}) {
+  final name = holder?.name ?? 'the device that holds it';
+  final String ask;
+  switch (holder?.link) {
+    case DeviceLinkKind.budpro:
+      ask = 'Ask $name to unplug its WIDI Bud Pro.';
+    case DeviceLinkKind.ble:
+      ask = 'Ask $name to turn off Bluetooth or disconnect in its music app.';
+    case DeviceLinkKind.none:
+    case null:
+      ask = 'Ask $name to release the WIDI Uhost.';
+  }
+  return [
+    ask,
+    'When this app shows “Free”, connect from your music app’s Bluetooth '
+        'MIDI settings.',
+  ];
+}
+
+/// A `request_keyboard` received from another device while this one holds it.
+class IncomingKeyboardRequest {
+  const IncomingKeyboardRequest({
+    required this.fromDeviceId,
+    required this.fromDeviceName,
+    required this.receivedAt,
+  });
+
+  final String fromDeviceId;
+  final String fromDeviceName;
+  final DateTime receivedAt;
+}
+
+/// A `request_keyboard` this device sent, waiting for the holder to release.
+class OutgoingKeyboardRequest {
+  const OutgoingKeyboardRequest({
+    required this.sentAt,
+    required this.holderNames,
+  });
+
+  final DateTime sentAt;
+
+  /// Names of the holder(s) the host forwards the request to.
+  final List<String> holderNames;
+}
+
+/// What happened to an [OutgoingKeyboardRequest] when the status changed.
+enum OutgoingRequestOutcome {
+  /// Still waiting for the holder.
+  pending,
+
+  /// The interface is free now: connect from the music app.
+  nowFree,
+
+  /// This device holds it now.
+  nowHeldHere,
+
+  /// Nobody answered within [kHandoverRequestTimeout].
+  expired,
+}
