@@ -50,13 +50,16 @@ void main() {
 
     await selectScenario('Uhost (Bluetooth)');
     expect(find.text('This device has it (Bluetooth)'), findsOneWidget);
+    expect(find.text('Test Desk'), findsOneWidget);
     expect(find.text('How to free it'), findsOneWidget);
 
     await selectScenario('Bud Pro (active)');
     expect(find.text('This device has it (Bud Pro)'), findsOneWidget);
+    expect(find.text('Test Desk'), findsOneWidget);
 
     await selectScenario('Taken / off');
     expect(find.text('Taken by an unknown device, or off'), findsOneWidget);
+    expect(find.text('Test Desk'), findsNothing);
 
     await selectScenario('Bluetooth off');
     expect(find.text('Unknown'), findsOneWidget);

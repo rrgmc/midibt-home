@@ -221,6 +221,10 @@ class _StatusScreenState extends State<StatusScreen>
     _StatusVisuals visuals,
   ) {
     final checkedAt = widget.controller.ble.systemDevicesCheckedAt;
+    final deviceName = widget.controller.settings.deviceName;
+    final isHeldByThisDevice =
+        status.kind == LocalStatusKind.heldByThisDeviceBle ||
+        status.kind == LocalStatusKind.heldByThisDeviceBudPro;
     return Card(
       color: visuals.background,
       shape: RoundedRectangleBorder(
@@ -238,12 +242,27 @@ class _StatusScreenState extends State<StatusScreen>
                 Icon(visuals.icon, size: 36, color: visuals.accent),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    status.title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: visuals.foreground,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        status.title,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: visuals.foreground,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (isHeldByThisDevice) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          deviceName,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: visuals.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -257,13 +276,28 @@ class _StatusScreenState extends State<StatusScreen>
             ),
             const SizedBox(height: 16),
             Wrap(
-              spacing: 16,
-              runSpacing: 6,
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  'This device: ${widget.controller.settings.deviceName}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: visuals.foreground.withValues(alpha: 0.8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: visuals.accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: visuals.accent.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    'This device: $deviceName',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: visuals.foreground,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 Text(
