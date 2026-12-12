@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import '../platform/windows/windows_ble_system_devices.dart';
 import 'ble_signals.dart';
 
 /// Passive BLE detector backed by `flutter_blue_plus` (and `flutter_blue_plus_winrt`
@@ -83,18 +86,25 @@ class FlutterBluePlusBleDetector implements BleDetector {
   @override
   Future<void> refreshSystemDevices() async {
     try {
-      final devices = await FlutterBluePlus.systemDevices([
-        Guid(kBleMidiServiceUuid),
-      ]);
-      final mapped = devices
-          .map(
-            (d) => BleSystemDevice(
-              remoteId: d.remoteId.str,
-              name: d.advName,
-              platformName: d.platformName,
-            ),
-          )
-          .toList(growable: false);
+      final List<BleSystemDevice> mapped;
+      if (!kIsWeb && Platform.isWindows) {
+        mapped = await WindowsBleSystemDevices.getConnectedDevices(
+          serviceUuids: const [kBleMidiServiceUuid],
+        );
+      } else {
+        final devices = await FlutterBluePlus.systemDevices([
+          Guid(kBleMidiServiceUuid),
+        ]);
+        mapped = devices
+            .map(
+              (d) => BleSystemDevice(
+                remoteId: d.remoteId.str,
+                name: d.advName,
+                platformName: d.platformName,
+              ),
+            )
+            .toList(growable: false);
+      }
       _emit(
         _current.copyWith(
           systemMidiDevices: mapped,

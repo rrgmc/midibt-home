@@ -7,6 +7,7 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "ble_system_devices_channel.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "utils.cpp"
@@ -15,6 +16,17 @@ add_executable(${BINARY_NAME} WIN32
   "Runner.rc"
   "runner.exe.manifest"
 )
+
+# Separate static library for C++/WinRT BLE system-device queries so it can
+# compile with C++ exceptions enabled (required by winrt::hresult_error)
+# without altering the runner target's standard _HAS_EXCEPTIONS=0 setting.
+add_library(ble_system_devices_winrt STATIC
+  "ble_system_devices_winrt.cpp"
+)
+target_compile_features(ble_system_devices_winrt PUBLIC cxx_std_17)
+target_compile_options(ble_system_devices_winrt PRIVATE /W4 /WX /wd4100 /EHsc)
+target_compile_definitions(ble_system_devices_winrt PRIVATE "NOMINMAX")
+target_link_libraries(ble_system_devices_winrt PRIVATE "windowsapp.lib")
 
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
@@ -33,6 +45,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
+target_link_libraries(${BINARY_NAME} PRIVATE ble_system_devices_winrt)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
