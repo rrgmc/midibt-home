@@ -130,6 +130,9 @@ class BonsoirSyncAnnouncer implements SyncAnnouncer {
   }
 }
 
+/// Wait before a new mDNS browse after the platform ends one with an error.
+const Duration kDiscoveryRetryDelay = Duration(seconds: 3);
+
 /// Bonsoir-backed mDNS discovery for `_midibt._tcp`.
 class BonsoirSyncDiscovery implements SyncDiscovery {
   final _controller = StreamController<List<DiscoveredSyncHost>>.broadcast();
@@ -137,7 +140,9 @@ class BonsoirSyncDiscovery implements SyncDiscovery {
 
   BonsoirDiscovery? _discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? _sub;
+  Timer? _retryTimer;
   List<DiscoveredSyncHost> _current = const [];
+  bool _active = false;
   bool _disposed = false;
 
   @override
@@ -150,39 +155,66 @@ class BonsoirSyncDiscovery implements SyncDiscovery {
   Future<void> start() async {
     if (_disposed) return;
     await stop();
+    _active = true;
+    await _browse();
+  }
+
+  /// Starts a new mDNS browse. Keeps hosts already found, so a restart after
+  /// an error does not drop the current host.
+  Future<void> _browse() async {
+    await _stopBrowse();
+    if (!_active || _disposed) return;
 
     final discovery = BonsoirDiscovery(
       type: kSyncServiceType,
       printLogs: false,
     );
     _discovery = discovery;
-    await discovery.initialize();
-    if (_disposed) {
-      await discovery.stop();
-      return;
-    }
-
-    _sub = discovery.eventStream?.listen((event) {
-      if (_disposed) return;
-      switch (event) {
-        case BonsoirDiscoveryServiceFoundEvent(:final service):
-          discovery.serviceResolver.resolveService(service);
-        case BonsoirDiscoveryServiceResolvedEvent(:final service):
-        case BonsoirDiscoveryServiceUpdatedEvent(:final service):
-          _recordResolved(service);
-        case BonsoirDiscoveryServiceLostEvent(:final service):
-          if (_found.remove(service.name) != null) {
-            _emit();
-          }
-        case BonsoirDiscoveryStartedEvent():
-        case BonsoirDiscoveryServiceResolveFailedEvent():
-        case BonsoirDiscoveryStoppedEvent():
-        case BonsoirDiscoveryUnknownEvent():
-          break;
+    try {
+      await discovery.initialize();
+      if (!_active || _disposed || !identical(_discovery, discovery)) {
+        await discovery.stop();
+        return;
       }
-    });
 
-    await discovery.start();
+      _sub = discovery.eventStream?.listen(
+        (event) => _onEvent(discovery, event),
+        // iOS ends the browse with an error (for example -65569
+        // DefunctConnection) when the app is suspended or while the Local
+        // Network prompt is open. Start a new browse.
+        onError: (Object _) => _scheduleRestart(),
+      );
+
+      await discovery.start();
+    } catch (_) {
+      _scheduleRestart();
+    }
+  }
+
+  void _onEvent(BonsoirDiscovery discovery, BonsoirDiscoveryEvent event) {
+    if (_disposed) return;
+    switch (event) {
+      case BonsoirDiscoveryServiceFoundEvent(:final service):
+        discovery.serviceResolver.resolveService(service);
+      case BonsoirDiscoveryServiceResolvedEvent(:final service):
+      case BonsoirDiscoveryServiceUpdatedEvent(:final service):
+        _recordResolved(service);
+      case BonsoirDiscoveryServiceLostEvent(:final service):
+        if (_found.remove(service.name) != null) {
+          _emit();
+        }
+      case BonsoirDiscoveryStartedEvent():
+      case BonsoirDiscoveryServiceResolveFailedEvent():
+      case BonsoirDiscoveryStoppedEvent():
+      case BonsoirDiscoveryUnknownEvent():
+        break;
+    }
+  }
+
+  void _scheduleRestart() {
+    if (!_active || _disposed) return;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(kDiscoveryRetryDelay, () => unawaited(_browse()));
   }
 
   void _recordResolved(BonsoirService service) {
@@ -235,6 +267,17 @@ class BonsoirSyncDiscovery implements SyncDiscovery {
 
   @override
   Future<void> stop() async {
+    _active = false;
+    await _stopBrowse();
+    if (_found.isNotEmpty) {
+      _found.clear();
+      _emit();
+    }
+  }
+
+  Future<void> _stopBrowse() async {
+    _retryTimer?.cancel();
+    _retryTimer = null;
     await _sub?.cancel();
     _sub = null;
     final active = _discovery;
@@ -243,10 +286,6 @@ class BonsoirSyncDiscovery implements SyncDiscovery {
       try {
         await active.stop();
       } catch (_) {}
-    }
-    if (_found.isNotEmpty) {
-      _found.clear();
-      _emit();
     }
   }
 
