@@ -54,6 +54,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const _kHostMode = 'midibt.host_mode';
   static const _kSyncPort = 'midibt.sync_port';
   static const _kManualHostAddress = 'midibt.manual_host_address';
+  static const _kCloseToTray = 'midibt.close_to_tray';
 
   static bool _isGenericLocalhost(String? value) {
     if (value == null) return true;
@@ -108,6 +109,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     final hostMode = prefs.getBool(_kHostMode);
     final syncPort = prefs.getInt(_kSyncPort);
     final manualHost = prefs.getString(_kManualHostAddress);
+    final closeToTray = prefs.getBool(_kCloseToTray);
 
     final resolvedName = !_isGenericLocalhost(storedName)
         ? storedName!.trim()
@@ -132,6 +134,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
       manualHostAddress: (manualHost != null && manualHost.trim().isNotEmpty)
           ? manualHost.trim()
           : null,
+      closeToTray: closeToTray ?? true,
     );
   }
 
@@ -156,6 +159,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     await prefs.setBool(_kSyncEnabled, settings.syncEnabled);
     await prefs.setBool(_kHostMode, settings.hostMode);
     await prefs.setInt(_kSyncPort, settings.syncPort);
+    await prefs.setBool(_kCloseToTray, settings.closeToTray);
     if (settings.manualHostAddress == null ||
         settings.manualHostAddress!.trim().isEmpty) {
       await prefs.remove(_kManualHostAddress);

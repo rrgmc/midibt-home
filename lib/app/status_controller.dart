@@ -4,12 +4,14 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb;
 
 import '../core/app_settings.dart';
+import '../core/handover.dart';
 import '../core/status_derivation.dart';
 import '../core/status_model.dart';
 import '../detect/ble_signals.dart';
 import '../detect/midi_signals.dart';
 import '../sync/protocol.dart';
 import '../sync/sync_coordinator.dart';
+import 'host_shell.dart';
 import 'settings_store.dart';
 
 /// Coordinates detectors, foreground scan timers, settings, LAN sync, and status derivation.
@@ -19,11 +21,13 @@ class StatusController extends ChangeNotifier {
     required this.midiDetector,
     required this.settingsStore,
     this.syncCoordinator,
+    HostShell? hostShell,
     this.appVersion = '1.0.0',
     bool? ignoreAdapterOff,
     DateTime Function()? clock,
     this.enablePeriodicTimers = true,
   }) : _ignoreAdapterOff = ignoreAdapterOff ?? (!kIsWeb && Platform.isWindows),
+       hostShell = hostShell ?? NoopHostShell(),
        _clock = clock ?? DateTime.now {
     _ble = bleDetector.current;
     _midi = midiDetector.current;
@@ -35,6 +39,7 @@ class StatusController extends ChangeNotifier {
   final MidiDetector midiDetector;
   final SettingsStore settingsStore;
   final SyncCoordinator? syncCoordinator;
+  final HostShell hostShell;
   final String appVersion;
   final bool _ignoreAdapterOff;
   final DateTime Function() _clock;
@@ -48,6 +53,11 @@ class StatusController extends ChangeNotifier {
 
   StreamSubscription<BleSnapshot>? _bleSub;
   StreamSubscription<MidiSnapshot>? _midiSub;
+  StreamSubscription<RequestKeyboardMessage>? _requestSub;
+  final _outcomeController =
+      StreamController<OutgoingRequestOutcome>.broadcast();
+  IncomingKeyboardRequest? _incomingRequest;
+  OutgoingKeyboardRequest? _outgoingRequest;
   Timer? _scanTimer;
   Timer? _pollTimer;
   Timer? _tickTimer;
@@ -66,6 +76,159 @@ class StatusController extends ChangeNotifier {
   List<DeviceSyncSnapshot> get syncDevices =>
       syncState.latestSnapshot?.devices ?? const [];
 
+  /// A request from another device while this one holds the interface.
+  IncomingKeyboardRequest? get incomingRequest => _incomingRequest;
+
+  /// The request this device sent, while the holder has not released yet.
+  OutgoingKeyboardRequest? get outgoingRequest => _outgoingRequest;
+
+  /// One event per resolved [outgoingRequest] (free now, held here, expired).
+  Stream<OutgoingRequestOutcome> get outgoingOutcomes =>
+      _outcomeController.stream;
+
+  bool get _localHolds =>
+      _localStatus.kind == LocalStatusKind.heldByThisDeviceBle ||
+      _localStatus.kind == LocalStatusKind.heldByThisDeviceBudPro;
+
+  /// How this device holds the interface, for the release steps.
+  DeviceLinkKind get localLink {
+    switch (_localStatus.kind) {
+      case LocalStatusKind.heldByThisDeviceBle:
+        return DeviceLinkKind.ble;
+      case LocalStatusKind.heldByThisDeviceBudPro:
+        return DeviceLinkKind.budpro;
+      default:
+        return DeviceLinkKind.none;
+    }
+  }
+
+  String get platformName => _platformName;
+
+  /// The holder(s) other than this device in the latest host snapshot.
+  List<DeviceSyncSnapshot> get remoteHolders {
+    final snapshot = syncState.latestSnapshot;
+    if (snapshot == null) return const [];
+    final result = <DeviceSyncSnapshot>[];
+    for (final id in snapshot.holders) {
+      if (id == _settings.deviceId) continue;
+      final device = snapshot.deviceById(id);
+      if (device != null && !device.stale) result.add(device);
+    }
+    return result;
+  }
+
+  /// True when another known device holds the interface and the host can
+  /// forward a request to it.
+  bool get canRequestKeyboard =>
+      syncState.isSharedAvailable && !_localHolds && remoteHolders.isNotEmpty;
+
+  /// True while a request was sent less than [kHandoverResendCooldown] ago.
+  bool get requestCoolingDown {
+    final sent = _outgoingRequest?.sentAt;
+    return sent != null && _clock().difference(sent) < kHandoverResendCooldown;
+  }
+
+  /// Asks the holder (through the host) to release the interface.
+  bool requestKeyboard() {
+    if (_disposed || !canRequestKeyboard || requestCoolingDown) return false;
+    syncCoordinator?.sendRequestKeyboard();
+    _outgoingRequest = OutgoingKeyboardRequest(
+      sentAt: _clock(),
+      holderNames: [for (final d in remoteHolders) d.name],
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void dismissIncomingRequest() {
+    if (_incomingRequest == null) return;
+    _incomingRequest = null;
+    notifyListeners();
+  }
+
+  void cancelOutgoingRequest() {
+    if (_outgoingRequest == null) return;
+    _outgoingRequest = null;
+    notifyListeners();
+  }
+
+  void _onKeyboardRequest(RequestKeyboardMessage message) {
+    if (_disposed) return;
+    if (message.fromDeviceId == _settings.deviceId) return;
+    if (!_localHolds) return;
+
+    final fromName = _deviceName(message.fromDeviceId, message.fromDeviceName);
+    _incomingRequest = IncomingKeyboardRequest(
+      fromDeviceId: message.fromDeviceId,
+      fromDeviceName: fromName,
+      receivedAt: _clock(),
+    );
+    notifyListeners();
+
+    final steps = holderReleaseSteps(link: localLink, platform: _platformName);
+    unawaited(
+      hostShell.notify(
+        title: '$fromName wants the keyboard',
+        body: steps.first,
+      ),
+    );
+  }
+
+  String _deviceName(String deviceId, String? fallback) {
+    final device = syncState.latestSnapshot?.deviceById(deviceId);
+    if (device != null) return device.name;
+    if (fallback != null && fallback.isNotEmpty) return fallback;
+    return deviceId;
+  }
+
+  /// Clears requests the latest status has answered.
+  void _resolveRequests() {
+    final now = _clock();
+
+    final incoming = _incomingRequest;
+    if (incoming != null &&
+        (!_localHolds ||
+            now.difference(incoming.receivedAt) > kHandoverRequestTimeout)) {
+      _incomingRequest = null;
+    }
+
+    final outgoing = _outgoingRequest;
+    if (outgoing == null) return;
+    OutgoingRequestOutcome outcome = OutgoingRequestOutcome.pending;
+    if (_localHolds) {
+      outcome = OutgoingRequestOutcome.nowHeldHere;
+    } else if (_status.kind == LocalStatusKind.free) {
+      outcome = OutgoingRequestOutcome.nowFree;
+    } else if (now.difference(outgoing.sentAt) > kHandoverRequestTimeout) {
+      outcome = OutgoingRequestOutcome.expired;
+    }
+    if (outcome == OutgoingRequestOutcome.pending) return;
+    _outgoingRequest = null;
+    if (!_outcomeController.isClosed) _outcomeController.add(outcome);
+  }
+
+  Future<void> _applyShellSettings() async {
+    if (!hostShell.supportsTray) return;
+    try {
+      await hostShell.configure(
+        closeToTray: _settings.closeToTray,
+        tooltip: 'MIDI Baton — ${_status.title}',
+      );
+    } catch (_) {
+      // The tray is a convenience; the app works without it.
+    }
+  }
+
+  String? _lastTrayTooltip;
+
+  void _updateTrayTooltip() {
+    if (!hostShell.supportsTray || !_settings.closeToTray) return;
+    final tooltip = 'MIDI Baton — ${_status.title}';
+    if (tooltip == _lastTrayTooltip) return;
+    _lastTrayTooltip = tooltip;
+    unawaited(_applyShellSettings());
+  }
+
   String get _platformName {
     if (kIsWeb) return 'web';
     return Platform.operatingSystem;
@@ -79,6 +242,8 @@ class StatusController extends ChangeNotifier {
     if (_disposed) return;
 
     syncCoordinator?.addListener(_onSyncChanged);
+    _requestSub = syncCoordinator?.keyboardRequests.listen(_onKeyboardRequest);
+    await _applyShellSettings();
 
     _bleSub = bleDetector.snapshots.listen((snap) {
       final prevAdapter = _ble.adapterState;
@@ -160,6 +325,8 @@ class StatusController extends ChangeNotifier {
       );
     }
     if (_disposed) return;
+    await _applyShellSettings();
+    if (_disposed) return;
     _recompute();
   }
 
@@ -172,6 +339,8 @@ class StatusController extends ChangeNotifier {
   void _onSyncChanged() {
     if (_disposed) return;
     _status = _deriveDisplayNow();
+    _resolveRequests();
+    _updateTrayTooltip();
     notifyListeners();
   }
 
@@ -249,6 +418,8 @@ class StatusController extends ChangeNotifier {
     );
 
     _status = _deriveDisplayNow();
+    _resolveRequests();
+    _updateTrayTooltip();
     notifyListeners();
   }
 
@@ -259,6 +430,8 @@ class StatusController extends ChangeNotifier {
     syncCoordinator?.removeListener(_onSyncChanged);
     unawaited(_bleSub?.cancel());
     unawaited(_midiSub?.cancel());
+    unawaited(_requestSub?.cancel());
+    unawaited(_outcomeController.close());
     unawaited(bleDetector.dispose());
     unawaited(midiDetector.dispose());
     syncCoordinator?.dispose();

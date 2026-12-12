@@ -13,6 +13,7 @@ class AppSettings {
     this.hostMode = false,
     this.syncPort = kDefaultSyncPort,
     this.manualHostAddress,
+    this.closeToTray = true,
   });
 
   final String deviceId;
@@ -24,6 +25,10 @@ class AppSettings {
   final bool hostMode;
   final int syncPort;
   final String? manualHostAddress;
+
+  /// Windows only: closing the window hides it to the tray icon, so the host
+  /// and the request prompts keep running.
+  final bool closeToTray;
 
   AppSettings copyWith({
     String? deviceId,
@@ -37,6 +42,7 @@ class AppSettings {
     int? syncPort,
     String? manualHostAddress,
     bool clearManualHostAddress = false,
+    bool? closeToTray,
   }) {
     return AppSettings(
       deviceId: deviceId ?? this.deviceId,
@@ -52,6 +58,7 @@ class AppSettings {
       manualHostAddress: clearManualHostAddress
           ? null
           : (manualHostAddress ?? this.manualHostAddress),
+      closeToTray: closeToTray ?? this.closeToTray,
     );
   }
 
@@ -67,7 +74,8 @@ class AppSettings {
         other.syncEnabled == syncEnabled &&
         other.hostMode == hostMode &&
         other.syncPort == syncPort &&
-        other.manualHostAddress == manualHostAddress;
+        other.manualHostAddress == manualHostAddress &&
+        other.closeToTray == closeToTray;
   }
 
   @override
@@ -81,5 +89,6 @@ class AppSettings {
     hostMode,
     syncPort,
     manualHostAddress,
+    closeToTray,
   );
 }
