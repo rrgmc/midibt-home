@@ -1,6 +1,7 @@
 # The project's own release (custom in .github/personal-rules.yml). Pushing a tag vX.Y.Z (or
 # vX.Y.Z-rc.N, a prerelease) checks that pubspec.yaml holds the version, runs the full CI, builds
-# the signed Android APK, the Windows zip and the macOS zip, and publishes the GitHub release.
+# the signed Android APK, the Windows zip and the notarized macOS disk image, and publishes the
+# GitHub release.
 # iOS goes to TestFlight by hand (docs/release.md). To redo a failed run, re-run its failed jobs.
 name: Release
 
@@ -25,7 +26,8 @@ jobs:
     uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.12.0
 
   # pubspec.yaml's `version: X.Y.Z+N` must hold the tag's version (N, the build number, is free
-  # but must grow with each release: it is Android's versionCode).
+  # but must grow with each release: it is Android's versionCode). A prerelease tag vX.Y.Z-rc.N
+  # also accepts X.Y.Z, so release candidates need no version strings the platforms reject.
   version:
     needs: check
     runs-on: ubuntu-26.04
@@ -38,8 +40,8 @@ jobs:
           set -euo pipefail
           found=$(sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*/\1/p' pubspec.yaml | head -1)
           name=${found%%+*}
-          if [ "$name" != "$VERSION" ]; then
-            echo "::error file=pubspec.yaml::pubspec.yaml holds version '$found', the tag needs '$VERSION+<build number>'"
+          if [ "$name" != "$VERSION" ] && [ "$name" != "${VERSION%%-*}" ]; then
+            echo "::error file=pubspec.yaml::pubspec.yaml holds version '$found', the tag needs '${VERSION%%-*}+<build number>'"
             exit 1
           fi
           echo "pubspec.yaml: $found"
@@ -123,24 +125,121 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Signed with Developer ID, in a notarized and stapled disk image. The signing secrets live in the
+  # release environment (docs/release.md).
   macos:
     needs: [check, version]
     runs-on: macos-26
     timeout-minutes: 60
+    environment: release
+    env:
+      APP: build/macos/Build/Products/Release/midibt_poc1.app
+      DMG: dist/${{ github.event.repository.name }}-v${{ needs.check.outputs.version }}-macos-universal.dmg
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-flutter
       - run: flutter pub get
       - run: flutter build macos --release
-      - name: Zip
+
+      - name: Signing certificate
+        id: cert
         env:
-          FILE: ${{ github.event.repository.name }}-v${{ needs.check.outputs.version }}-macos-universal.zip
+          P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_API_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
         run: |
           set -euo pipefail
-          app=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)
-          if [ -z "$app" ]; then echo "::error::No .app in build/macos/Build/Products/Release"; exit 1; fi
-          mkdir -p dist
-          ditto -c -k --keepParent "$app" "dist/$FILE"
+          for name in P12_BASE64 P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::A macOS signing secret is missing from the 'release' environment ($name); see docs/release.md."
+              exit 1
+            fi
+          done
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          kc_pass="$(openssl rand -hex 24)"
+          security create-keychain -p "$kc_pass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$kc_pass" "$keychain"
+          umask 077
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_pass" "$keychain" > /dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" \
+            | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)"
+          if [ -z "$identity" ]; then
+            echo "::error::The certificate in MACOS_CERTIFICATE_P12 has no \"Developer ID Application\" identity."
+            security find-identity -v -p codesigning "$keychain"
+            exit 1
+          fi
+          echo "Signing as: $identity"
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+          # The API key may be stored as the .p8 text or as base64 of it.
+          if printf '%s' "$NOTARY_KEY" | grep -q "BEGIN PRIVATE KEY"; then
+            printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          else
+            printf '%s' "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          fi
+
+      - name: Sign with Developer ID
+        env:
+          IDENTITY: ${{ steps.cert.outputs.identity }}
+        run: |
+          set -euo pipefail
+          sign() { codesign --force --options runtime --timestamp --sign "$IDENTITY" "$@"; }
+          # Inside out: the deepest nested code first, then the app with its entitlements.
+          find "$APP/Contents" \( -name '*.dylib' -o -name '*.framework' -o -name '*.xpc' -o -name '*.app' \) \
+            | awk '{ print gsub("/", "/") "\t" $0 }' | sort -rn | cut -f2- \
+            | while IFS= read -r item; do sign "$item"; done
+          sign --entitlements macos/Runner/Release.entitlements "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+      # The disk image: the app and a link to Applications, to drag it there.
+      - name: Disk image
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/dmg"
+          mkdir -p "$stage" dist
+          ditto "$APP" "$stage/MIDI Baton.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname "MIDI Baton" -srcfolder "$stage" -ov -format UDZO "$DMG"
+
+      - name: Sign, notarize and staple the disk image
+        env:
+          IDENTITY: ${{ steps.cert.outputs.identity }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          codesign --force --timestamp --sign "$IDENTITY" "$DMG"
+          # Notarizing the image covers the app inside it.
+          xcrun notarytool submit "$DMG" \
+            --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
+            --wait --timeout 30m --output-format json > "$RUNNER_TEMP/notary.json" || true
+          cat "$RUNNER_TEMP/notary.json"
+          status="$(plutil -extract status raw -o - "$RUNNER_TEMP/notary.json" 2>/dev/null || true)"
+          if [ "$status" != "Accepted" ]; then
+            id="$(plutil -extract id raw -o - "$RUNNER_TEMP/notary.json" 2>/dev/null || true)"
+            echo "::error::Notarization ended as \"${status:-unknown}\"."
+            if [ -n "$id" ]; then
+              xcrun notarytool log "$id" \
+                --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" || true
+            fi
+            exit 1
+          fi
+          xcrun stapler staple "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+
+      - name: Remove the signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/cert.p12"
+
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos

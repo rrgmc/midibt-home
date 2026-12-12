@@ -12,7 +12,7 @@ A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, published as a prerelease) starts `.github/wor
 |---|---|
 | `midibt-poc1-vX.Y.Z-android.apk` | Android, signed with the release key (updates the installed app) |
 | `midibt-poc1-vX.Y.Z-windows-x64.zip` | Windows: unzip anywhere, run `midibt_poc1.exe` |
-| `midibt-poc1-vX.Y.Z-macos-universal.zip` | macOS: not notarized yet, so the first start needs right-click → Open |
+| `midibt-poc1-vX.Y.Z-macos-universal.dmg` | macOS: signed with Developer ID and notarized; drag the app to Applications |
 | `SHA256SUMS.txt` | checksums of the files above |
 
 iOS is not built by the release: it goes to TestFlight by hand (below).
@@ -22,7 +22,8 @@ iOS is not built by the release: it goes to TestFlight by hand (below).
 1. Add changelog fragments in `changelog.d/` with the changes (see its `README.md`).
 2. `/personal-rules:release <patch|minor|major>`. With `language: none`, the version change in
    `pubspec.yaml` is by hand: `version: X.Y.Z+N`, where `N` is one more than the last release's
-   (Android's `versionCode`; the phone refuses an APK with a lower one).
+   (Android's `versionCode`; the phone refuses an APK with a lower one). A release candidate
+   `vX.Y.Z-rc.N` builds from `version: X.Y.Z+N` too, and is published as a prerelease.
 3. Watch the `Release` run; a failed platform stops the release before anything is published.
 
 The version change touches `pubspec.yaml`, which CI treats as a full change, so the release
@@ -55,6 +56,21 @@ gh secret set ANDROID_KEY_PASSWORD --env release
 ```
 
 `gh secret list --env release` shows the four names when it is done.
+
+### macOS signing and notarization secrets
+
+The macOS job signs the app with a Developer ID Application certificate and notarizes the disk
+image with an App Store Connect API key. Five secrets in the `release` environment:
+
+| Secret | Value |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | base64 of the Developer ID Application certificate and its private key, exported as `.p12` |
+| `MACOS_CERTIFICATE_PASSWORD` | the `.p12` export password |
+| `NOTARY_API_KEY` | the API key's `.p8` file: its text, or base64 of it |
+| `NOTARY_API_KEY_ID` | the key's ID |
+| `NOTARY_API_ISSUER` | the issuer ID shown above the keys in App Store Connect → Users and Access → Integrations |
+
+A missing secret fails the release before anything is published.
 
 ### Repository protection
 
