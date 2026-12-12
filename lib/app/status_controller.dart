@@ -167,10 +167,9 @@ class StatusController extends ChangeNotifier {
 
     final steps = holderReleaseSteps(link: localLink, platform: _platformName);
     unawaited(
-      hostShell.notify(
-        title: '$fromName wants the keyboard',
-        body: steps.first,
-      ),
+      hostShell
+          .notify(title: '$fromName wants the keyboard', body: steps.first)
+          .catchError((Object _) {}),
     );
   }
 

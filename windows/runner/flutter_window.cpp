@@ -4,8 +4,9 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             bool start_hidden)
+    : project_(project), start_hidden_(start_hidden) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -27,10 +28,12 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   ble_system_devices_channel_ = BleSystemDevicesChannel::Register(
       flutter_controller_->engine()->messenger(), GetHandle());
+  tray_shell_ = std::make_unique<TrayShell>(GetHandle(), start_hidden_);
+  tray_shell_->RegisterChannel(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    if (!start_hidden_) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -42,6 +45,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (tray_shell_) {
+    tray_shell_->Invalidate();
+    tray_shell_.reset();
+  }
   if (ble_system_devices_channel_) {
     ble_system_devices_channel_->Invalidate();
     ble_system_devices_channel_.reset();
@@ -64,6 +71,14 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                                                       lparam);
     if (result) {
       return *result;
+    }
+  }
+
+  if (tray_shell_) {
+    LRESULT tray_result = 0;
+    if (tray_shell_->HandleMessage(hwnd, message, wparam, lparam,
+                                   &tray_result)) {
+      return tray_result;
     }
   }
 

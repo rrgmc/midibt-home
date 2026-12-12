@@ -1,7 +1,8 @@
-import 'dart:io' show InternetAddress;
+import 'dart:io' show InternetAddress, Platform;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'app/host_shell.dart';
 import 'app/settings_store.dart';
 import 'app/status_controller.dart';
 import 'app/status_screen.dart';
@@ -9,6 +10,7 @@ import 'core/app_settings.dart';
 import 'detect/ble_detector.dart';
 import 'detect/budpro_detector.dart';
 import 'detect/fake_detectors.dart';
+import 'platform/windows/windows_shell.dart';
 import 'sync/discovery.dart';
 import 'sync/sync_coordinator.dart';
 
@@ -37,6 +39,9 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
   @override
   void initState() {
     super.initState();
+    final HostShell hostShell = Platform.isWindows
+        ? WindowsHostShell()
+        : NoopHostShell();
     if (widget.useFake) {
       final rig = FakeHardwareRig();
       _fakeRig = rig;
@@ -59,6 +64,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
           ),
         ),
         syncCoordinator: sync,
+        hostShell: hostShell,
         ignoreAdapterOff: false,
       );
     } else {
@@ -67,6 +73,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
         midiDetector: FlutterMidiCommandDetector(),
         settingsStore: SharedPreferencesSettingsStore(),
         syncCoordinator: SyncCoordinator(),
+        hostShell: hostShell,
       );
     }
   }

@@ -7,13 +7,16 @@
 #include <memory>
 
 #include "ble_system_devices_channel.h"
+#include "tray_shell.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
-  explicit FlutterWindow(const flutter::DartProject& project);
+  // With |start_hidden| the window stays hidden in the tray after the first
+  // frame (started at sign-in with `--tray`).
+  FlutterWindow(const flutter::DartProject& project, bool start_hidden);
   virtual ~FlutterWindow();
 
  protected:
@@ -32,6 +35,11 @@ class FlutterWindow : public Win32Window {
 
   // Passive WinRT channel for querying system-connected BLE MIDI devices.
   std::shared_ptr<BleSystemDevicesChannel> ble_system_devices_channel_;
+
+  // Tray icon, close-to-tray, notifications and start at sign-in.
+  std::unique_ptr<TrayShell> tray_shell_;
+
+  bool start_hidden_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
