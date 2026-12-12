@@ -24,7 +24,8 @@ add_executable(${BINARY_NAME} WIN32
 add_library(ble_system_devices_winrt STATIC
   "ble_system_devices_winrt.cpp"
 )
-target_compile_features(ble_system_devices_winrt PUBLIC cxx_std_17)
+# C++20: under C++17, C++/WinRT includes <experimental/coroutine>, which MSVC 14.5x rejects (STL1011).
+target_compile_features(ble_system_devices_winrt PRIVATE cxx_std_20)
 target_compile_options(ble_system_devices_winrt PRIVATE /W4 /WX /wd4100 /EHsc)
 target_compile_definitions(ble_system_devices_winrt PRIVATE "NOMINMAX")
 target_link_libraries(ble_system_devices_winrt PRIVATE "windowsapp.lib")
