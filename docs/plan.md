@@ -28,9 +28,16 @@ Each device works out its own state. The host (see Sync) combines the states of 
 Each state has a short "how to free it" help text: unplug the Bud Pro, turn off Bluetooth on the
 device that holds it, or hold the Uhost button for 3 s (Force Peripheral drops all connections).
 
-**Hard rule: the app never opens a Bluetooth connection to the Uhost itself.** It only scans
-passively and asks the OS which devices are already connected. Connecting would take the
-interface away from the device the user wants to use.
+**Connection rule: the app touches the Bluetooth link only when the user taps an action on this
+device.** Detection stays passive: detectors only scan and ask the OS which devices are already
+connected, and never connect. The connection actions (Connect, Release, Pair, Forget; see Managing
+the connection) run only from a tap on this device: never on startup, never in the background,
+never because of a LAN message. Connect runs only while the Uhost is advertising (free), and every
+connect attempt is cancelled after a timeout, so the app never leaves a pending connect that would
+grab the Uhost later from the device the user meant to give it to.
+
+Until v0.1.1 the rule was stricter (the app never connected at all); it was relaxed so the app can
+do the handover itself instead of only explaining it.
 
 ## Architecture
 
@@ -100,18 +107,69 @@ other than the sender. A request clears when the holder releases, or after 5 min
 requester can ask again after 10 s. Only Windows shows a system notification (the tray balloon);
 other platforms show the in-app card, since nothing runs in the background in the POC.
 
-This is best effort, because no app can drop a Bluetooth link that the OS or another app holds:
+The steps shown:
 
 - the holder device shows a prompt or notification: "\<device\> wants the keyboard", with the
   action that fits its link (unplug the Bud Pro / turn off Bluetooth / disconnect in the music app);
-- the requesting device shows the same steps, plus the Uhost button fallback (3 s);
-- a later spike: whether Windows MIDI Services or Android `MidiManager` can close a link the app
-  itself did not open (probably not).
+- the requesting device shows the same steps, plus the Uhost button fallback (3 s).
 
+### Managing the connection (phase 6)
+
+Buttons on the status card, on the holder's request prompt and on the requester's card, so the
+app does the handover instead of only explaining it. Each OS allows only some of them; a button
+the OS does not allow is hidden, and the manual steps above stay as the fallback. All of them
+follow the connection rule. Platform code goes in `lib/platform/<os>/` and the native runners,
+behind one `ConnectionManager` interface in `lib/connect/` (with a fake for `--fake`), kept apart
+from `lib/detect/` so detectors stay passive.
+
+The handover then reads: the requester taps "Request keyboard"; the holder taps **Release**; the
+requester sees the Uhost advertising and taps **Connect** (not automatic: the user may have
+changed their mind, and another device may be quicker).
+
+**Connect** opens this device's link to a free Uhost and hands it to the OS MIDI stack, so every
+music app sees it.
+
+| OS | How | Limits |
+|---|---|---|
+| iOS | `CABTMIDICentralViewController` (Apple's picker: the user taps the Uhost; it pairs and connects), or CoreBluetooth connect + Core MIDI `MIDIBluetoothDriverActivateAllConnections()`, then drop the CoreBluetooth link so Core MIDI owns it | The picker is the safer first step: Apple's own UI, no connect code of ours. The direct path needs a connect timeout (`connect` never times out on Apple) |
+| macOS | `CABTLEMIDIWindowController` (the Audio MIDI Setup Bluetooth window), or the same direct path as iOS | Same as iOS |
+| Android | `MidiManager.openBluetoothDevice()`: the MIDI service opens the link and every MIDI app sees the device | Spike: does the link stay up after our app closes its `MidiDevice`? If not, the app must hold it open (a foreground service) for as long as this device holds the Uhost |
+| Windows, old WinRT stack | Pair if needed; the link comes up when an app opens the WinRT MIDI port | Spike: whether pairing alone brings the link up, and how to bring it up without holding a port open |
+| Windows, Windows MIDI Services Bluetooth transport | `midi bluetooth connect <id>` or the matching SDK call | Only when that transport is installed. It then reconnects on its own; see Risks |
+
+**Release** drops this device's Bluetooth link to the Uhost.
+
+| OS | How | Limits |
+|---|---|---|
+| iOS, macOS | Core MIDI `MIDIBluetoothDriverDisconnect(uuid)` (iOS 16+, macOS 13+): drops the link if Core MIDI holds it, whichever app opened it | Spike: which UUID it takes (the `CBPeripheral` identifier from `systemDevices`?), and whether the OS's automatic reconnect brings the link straight back. If it does, Release is useless there and the help says "turn off Bluetooth" |
+| Android 17+ (API 37) | `BluetoothDevice.disconnect()` | Needs a `CompanionDeviceManager` association with the Uhost, made once with the user's approval; `android.software.companion_device_setup` declared with `required="false"` |
+| Android ≤ 16 | Only a link this app opened with Connect: close its `MidiDevice` | A link another app or settings opened stays; manual steps only |
+| Windows, old WinRT stack | none short of Forget (unpairing) | Spike: whether closing every MIDI port drops the link |
+| Windows, Windows MIDI Services Bluetooth transport | `midi bluetooth disconnect <id>` (its console) or the matching SDK call | Only when that transport is installed; see Risks |
+
+**Pair** and **Forget** add or remove the Uhost from this device's paired devices. Forget also
+drops the link, and on Apple stops the automatic reconnect that would take the Uhost back.
+
+| OS | Pair | Forget |
+|---|---|---|
+| iOS, macOS | Only through Apple's picker or window (selecting the Uhost pairs it) | none: Settings › Bluetooth › Forget (use Open Bluetooth settings) |
+| Android | `BluetoothDevice.createBond()` | Android 16+ (API 36): `CompanionDeviceManager.removeBond()`, with the association above. Older: `flutter_blue_plus` `removeBond()` calls a hidden method through reflection, which Android may block; try it, and fall back to settings if it fails |
+| Windows | `DeviceInformationPairing.PairAsync()` | `DeviceInformationPairing.UnpairAsync()`. The user must pair again before the next Connect, so ask first |
+
+**Open Bluetooth settings** opens the screen where the user can disconnect or forget the Uhost:
+
+| OS | Target |
+|---|---|
+| Android | `Settings.ACTION_BLUETOOTH_SETTINGS` (there is no Bluetooth quick panel) |
+| iOS | none reliable: the only public link opens the app's own settings page, and `App-Prefs:` is private and breaks between versions. Show the path as text (Settings › Bluetooth) |
+| macOS | `x-apple.systempreferences:com.apple.BluetoothSettings` (undocumented, works through Sequoia; fall back to opening System Settings), plus "Open Audio MIDI Setup" for its Bluetooth window |
+| Windows | `ms-settings:bluetooth` |
 ## Platform notes
 
 - **Android**: `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT` (needed for system
   devices), location permission only for API ≤ 30; `android.software.midi` as `required="false"`.
+  Phase 6: `android.software.companion_device_setup` as `required="false"`, for the one-time
+  `CompanionDeviceManager` association that Release (API 37+) and Forget (API 36+) need.
   NSD needs no extra permission. Distributed as an APK.
 - **iOS**: `NSBluetoothAlwaysUsageDescription`, `NSLocalNetworkUsageDescription`, `NSBonjourServices`
   = `_midibt._tcp` (without it, discovery fails silently). Status is only fresh while the app is
@@ -120,7 +178,7 @@ This is best effort, because no app can drop a Bluetooth link that the OS or ano
 - **macOS**: sandbox entitlements `com.apple.security.device.bluetooth`, `network.client`,
   `network.server` (host mode), plus the Bluetooth usage string. Local Network permission prompt on
   macOS 15+.
-- **Windows**: BLE through `flutter_blue_plus_winrt`. The PC only scans; a radio that cannot
+- **Windows**: BLE through `flutter_blue_plus_winrt`. For detection the PC only scans; a radio that cannot
   advertise does not matter. Firewall prompt the first time the host opens its port. Later: tray
   icon and start at login for host mode.
 
@@ -134,7 +192,7 @@ This is best effort, because no app can drop a Bluetooth link that the OS or ano
     `windows/`).
 - `CLAUDE.md` holds the Flutter specifics, since there is no skill for them: `flutter analyze`,
   `flutter test`, `flutter build apk`, `flutter build ios --no-codesign`, `flutter build macos`,
-  `flutter build windows`, and the "never connect to the Uhost" rule.
+  `flutter build windows`, and the connection rule.
 - Local facts (which devices, the keyboard, LAN details) go in `CLAUDE.local.md` (gitignored), never
   in tracked files.
 - Keep platform-only Dart code in `lib/platform/<os>/` files, so CI path rules can tell which
@@ -163,6 +221,7 @@ lib/
   app/                 UI: status card, device list, help, settings
   core/                state model + derivation (pure Dart)
   detect/              interfaces, ble_detector, budpro_detector, fake detectors
+  connect/             ConnectionManager interface + fake (phase 6); platform code in platform/<os>/
   sync/                protocol, discovery, host_server, host_client
   platform/<os>/       code only one platform needs
 test/                  unit tests (core, sync)
@@ -181,6 +240,7 @@ docs/
 | 3 | **LAN sync**: host mode (Windows by default), discovery, protocol, heartbeat, all-devices view, reconnect | A change of holder shows on every open app within ~5 s; a killed client turns stale within 15 s; clients survive a host restart |
 | 4 | **Handover helpers**: request keyboard, prompts/notifications, Windows tray + start at login | A request from one device shows on the holder with the right instructions |
 | 5 | **Ship**: `/personal-rules:establish`, tiered CI, release workflow | Tag `v0.1.0` publishes APK + Windows + macOS + iOS files |
+| 6 | **Managing the connection**: spike the open questions in that section per platform, then Connect, Release, Pair, Forget and Open Bluetooth settings where the OS allows | A full handover (request → Release → Connect) works between two platforms with no trip to system settings; `docs/test-matrix.md` records which buttons each platform shows and that nothing connects without a tap |
 
 ## Tests
 
@@ -203,3 +263,12 @@ docs/
 - **Fresh state only while open** on iOS (no background work). The host shows the time of each
   device's last report.
 - **App name**: MIDIBT Home (repository `midibt-home`).
+- **Windows MIDI Services Bluetooth transport** (preview in 2026, installed separately from
+  Windows): once the Uhost is added there, Windows keeps the link open with no app using it and
+  reconnects on its own after power cycles and restarts, so that PC takes the Uhost whenever it is
+  free. Detect it, say so in the status help, and offer Release through its `midi bluetooth
+  disconnect`. It also connects without pairing, unlike the old WinRT stack.
+- **Release on Apple** may not stick: the OS reconnects paired BLE MIDI devices on its own. If the
+  phase 6 spike shows that, Forget (in settings) or turning off Bluetooth stays the only way.
+- **Connect races**: two devices tapping Connect at once; the first wins and the other's attempt
+  times out. The host shows the new holder either way.
