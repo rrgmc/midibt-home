@@ -1,3 +1,5 @@
+import CoreAudioKit
+import CoreMIDI
 import Darwin
 import Flutter
 import UIKit
@@ -25,7 +27,13 @@ import UIKit
         result(FlutterMethodNotImplemented)
       }
     }
+
+    connectionChannel = ConnectionChannel(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
   }
+
+  private var connectionChannel: ConnectionChannel?
 
   private static func defaultDeviceName() -> String {
     let device = UIDevice.current
@@ -121,5 +129,83 @@ import UIKit
     case "iPhone17,5": return "iPhone 16e"
     default: return nil
     }
+  }
+}
+
+/// Connection actions on `midibt_home/connection` (see
+/// `lib/connect/connection_manager.dart`). Every call comes from a user's tap.
+///
+/// - Connect shows Apple's Bluetooth MIDI picker (`CABTMIDICentralViewController`):
+///   the user taps the Uhost there, and the OS pairs and connects it.
+/// - Release asks Core MIDI to drop the link (`MIDIBluetoothDriverDisconnect`,
+///   iOS 16+). iPadOS may reconnect on its own; see docs/test-matrix.md.
+/// - There is no reliable link to Settings › Bluetooth, so no settings action.
+final class ConnectionChannel {
+  private let channel: FlutterMethodChannel
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "midibt_home/connection", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any]
+    switch call.method {
+    case "getCapabilities":
+      var actions = ["connect"]
+      if #available(iOS 16.0, *) { actions.append("release") }
+      result(["actions": actions, "needTarget": ["release"]])
+    case "connect":
+      result(showPicker())
+    case "cancelConnect":
+      result(["ok": true])
+    case "release":
+      result(release(remoteId: args?["remoteId"] as? String))
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let windows = scenes.flatMap { $0.windows }
+    var top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
+    }
+    return top
+  }
+
+  private func showPicker() -> [String: Any] {
+    guard let top = topViewController() else {
+      return ["ok": false, "message": "Could not show the Bluetooth MIDI picker."]
+    }
+    let picker = CABTMIDICentralViewController()
+    let navigation = UINavigationController(rootViewController: picker)
+    picker.navigationItem.rightBarButtonItem = UIBarButtonItem(
+      systemItem: .done,
+      primaryAction: UIAction { [weak navigation] _ in
+        navigation?.dismiss(animated: true)
+      }
+    )
+    navigation.modalPresentationStyle = .formSheet
+    top.present(navigation, animated: true)
+    return ["ok": true, "message": "Tap the WIDI Uhost in the list, then Done."]
+  }
+
+  private func release(remoteId: String?) -> [String: Any] {
+    guard #available(iOS 16.0, *) else {
+      return ["ok": false, "message": "Needs iPadOS 16 or later."]
+    }
+    guard let remoteId, !remoteId.isEmpty else {
+      return ["ok": false, "message": "The WIDI Uhost's identifier is not known yet."]
+    }
+    let status = MIDIBluetoothDriverDisconnect(remoteId as CFString)
+    if status == noErr {
+      return ["ok": true]
+    }
+    return ["ok": false, "message": "Core MIDI did not release it (error \(status))."]
   }
 }
