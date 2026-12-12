@@ -1,8 +1,8 @@
 # The project's own release (custom in .github/personal-rules.yml). Pushing a tag vX.Y.Z (or
 # vX.Y.Z-rc.N, a prerelease) checks that pubspec.yaml holds the version, runs the full CI, builds
-# the signed Android APK, the Windows zip and the notarized macOS disk image, and publishes the
-# GitHub release.
-# iOS goes to TestFlight by hand (docs/release.md). To redo a failed run, re-run its failed jobs.
+# the signed Android APK, the Windows installer, the notarized macOS disk image and the unsigned
+# iOS .ipa, and publishes the GitHub release (docs/release.md). To redo a failed run, re-run its
+# failed jobs.
 name: Release
 
 run-name: Release ${{ github.ref_name }}
@@ -112,13 +112,17 @@ jobs:
       - uses: ./.github/actions/setup-flutter
       - run: flutter pub get
       - run: flutter build windows --release
-      - name: Zip
+      - name: Inno Setup
         shell: pwsh
-        env:
-          FILE: ${{ github.event.repository.name }}-v${{ needs.check.outputs.version }}-windows-x64.zip
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "dist/$env:FILE"
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+      - name: Installer
+        shell: pwsh
+        run: >-
+          windows/installer/build.ps1 -Version "${{ needs.check.outputs.version }}" -OutputDir dist
+          -OutputBaseFilename "${{ github.event.repository.name }}-v${{ needs.check.outputs.version }}-windows-x64-setup"
       - uses: actions/upload-artifact@v7
         with:
           name: release-windows
@@ -246,8 +250,35 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Unsigned, like the iOS apps of the other repositories: a sideloading tool signs it with the
+  # user's Apple ID when it installs it (docs/release.md). So this job needs no secret.
+  ios:
+    needs: [check, version]
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      IPA: dist/${{ github.event.repository.name }}-v${{ needs.check.outputs.version }}-ios.ipa
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-flutter
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Package
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/ipa"
+          mkdir -p "$stage/Payload" dist
+          ditto build/ios/iphoneos/Runner.app "$stage/Payload/Runner.app"
+          (cd "$stage" && zip -qry "$OLDPWD/$IPA" Payload)
+          unzip -l "$IPA" | tail -1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ios
+          path: dist/*
+          if-no-files-found: error
+
   publish:
-    needs: [check, version, ci, android, windows, macos]
+    needs: [check, version, ci, android, windows, macos, ios]
     permissions:
       contents: write
     uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.12.0

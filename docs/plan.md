@@ -115,8 +115,8 @@ This is best effort, because no app can drop a Bluetooth link that the OS or ano
   NSD needs no extra permission. Distributed as an APK.
 - **iOS**: `NSBluetoothAlwaysUsageDescription`, `NSLocalNetworkUsageDescription`, `NSBonjourServices`
   = `_midibt._tcp` (without it, discovery fails silently). Status is only fresh while the app is
-  open. Keep the minimum iOS version low enough for older iPads (iPadOS 17). Distributed with
-  TestFlight.
+  open. Keep the minimum iOS version low enough for older iPads (iPadOS 17). Released as an
+  unsigned `.ipa` that a sideloading tool signs when it installs it.
 - **macOS**: sandbox entitlements `com.apple.security.device.bluetooth`, `network.client`,
   `network.server` (host mode), plus the Bluetooth usage string. Local Network permission prompt on
   macOS 15+.
@@ -145,16 +145,15 @@ This is best effort, because no app can drop a Bluetooth link that the OS or ano
 ### CI and releases (at `/personal-rules:establish`)
 
 - Built in phase 5 as `custom: [ci, release]` (`.github/workflows/ci.yml`, `release.yml`); the
-  generic templates do not build Flutter for four platforms. Setup, secrets and the TestFlight
-  steps: `docs/release.md`.
+  generic templates do not build Flutter for four platforms. Setup, secrets and installing the
+  `.ipa`: `docs/release.md`.
 - Tiered CI: pull requests run one Linux job (`flutter analyze`, `flutter test`, Android APK build).
   macOS runner for `ios/**`, `macos/**`, `lib/platform/{ios,macos}/**`; Windows runner for
   `windows/**`, `lib/platform/windows/**`. Everything runs on master, before releases and on
   `pubspec.lock` / workflow changes. Runs are named `PR #<n>: <title>`, with one `CI result` check.
 - Release on `vX.Y.Z`: CI fails unless the `pubspec.yaml` version matches the tag. Outputs: signed
-  Android APK (keystore in the `release` environment), Windows zip (MSIX later), macOS disk image
-  (signed and notarized). iOS goes to TestFlight by hand at first; App Store Connect API key secrets
-  come later.
+  Android APK (keystore in the `release` environment), Windows installer (Inno Setup), macOS disk
+  image (signed and notarized), unsigned iOS `.ipa`.
 
 ## Folder layout
 
@@ -181,7 +180,7 @@ docs/
 | 2 | **Local status MVP**: derivation + table-driven tests, status card, help text, settings (device name, Uhost name match) | The right state on every platform in every scenario from phase 1, with no network |
 | 3 | **LAN sync**: host mode (Windows by default), discovery, protocol, heartbeat, all-devices view, reconnect | A change of holder shows on every open app within ~5 s; a killed client turns stale within 15 s; clients survive a host restart |
 | 4 | **Handover helpers**: request keyboard, prompts/notifications, Windows tray + start at login | A request from one device shows on the holder with the right instructions |
-| 5 | **Ship**: `/personal-rules:establish`, tiered CI, release workflow, TestFlight build | Tag `v0.1.0` publishes APK + Windows + macOS files; the iPad installs from TestFlight |
+| 5 | **Ship**: `/personal-rules:establish`, tiered CI, release workflow | Tag `v0.1.0` publishes APK + Windows + macOS + iOS files |
 
 ## Tests
 

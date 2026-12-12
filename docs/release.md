@@ -5,17 +5,21 @@ A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, published as a prerelease) starts `.github/wor
 1. `check`: the tag is a version and its commit is on `master`;
 2. `version`: `pubspec.yaml` holds `version: X.Y.Z+N`;
 3. `ci`: the full CI (Linux, Windows, macOS, iOS without signing);
-4. `android`, `windows`, `macos`: build the release files;
+4. `android`, `windows`, `macos`, `ios`: build the release files;
 5. `publish`: the GitHub release, with the `CHANGELOG.md` section as notes and these files:
 
 | File | What it is |
 |---|---|
 | `midibt-home-vX.Y.Z-android.apk` | Android, signed with the release key (updates the installed app) |
-| `midibt-home-vX.Y.Z-windows-x64.zip` | Windows: unzip anywhere, run `midibt_home.exe` |
+| `midibt-home-vX.Y.Z-windows-x64-setup.exe` | Windows: Inno Setup installer, per user, no administrator prompt; updates in place |
 | `midibt-home-vX.Y.Z-macos-universal.dmg` | macOS: signed with Developer ID and notarized; drag the app to Applications |
+| `midibt-home-vX.Y.Z-ios.ipa` | iOS/iPadOS: unsigned; a sideloading tool signs it when it installs it (below) |
 | `SHA256SUMS.txt` | checksums of the files above |
 
-iOS is not built by the release: it goes to TestFlight by hand (below).
+The Windows installer comes from `windows/installer/`: `build.ps1` puts the VC++ runtime next to the
+app and compiles `midibt-home.iss` with Inno Setup 6. After `flutter build windows --release`,
+`pwsh windows/installer/build.ps1 -Version X.Y.Z` builds it locally into `dist/`. Never change the
+`AppId` in the `.iss`: it is how Windows recognises an update.
 
 ## Cutting a release
 
@@ -77,20 +81,9 @@ A missing secret fails the release before anything is published.
 `/personal-rules:establish` sets `stage: established` and protects `master` with a ruleset that
 requires pull requests and the `CI result` check. Run it after the first CI run on `master` passed.
 
-## iOS: TestFlight by hand
+## iOS: the unsigned .ipa
 
-Needs a Mac with Xcode, and a paid Apple Developer account.
-
-1. In App Store Connect, create the app with the bundle ID `dev.rrgmc.midibt.home` (register the ID
-   under Certificates, Identifiers & Profiles first if Xcode does not offer it).
-2. Put `DEVELOPMENT_TEAM = <team id>` in `local/Signing.xcconfig` (gitignored; both iOS xcconfigs
-   include it), so the team ID never lands in a tracked file.
-3. On the release tag: `git checkout vX.Y.Z`, then `flutter build ipa --release`.
-4. Upload `build/ios/ipa/*.ipa` with the Transporter app (or Xcode → Organizer → Distribute App).
-   `ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`, so there is no export compliance
-   question.
-5. In App Store Connect → TestFlight, add the build to an internal testing group; the iPad installs
-   it from the TestFlight app.
-
-Later: an App Store Connect API key in the `release` environment and a release job that uploads
-the build.
+The release's `.ipa` is built with `flutter build ios --release --no-codesign` and is not signed,
+so it needs no Apple secret. To install it, a sideloading tool (Sideloadly, AltStore) signs it with
+your Apple ID and the bundle ID `dev.rrgmc.midibt.home`. For a build from a Mac instead, put
+`DEVELOPMENT_TEAM = <team id>` in `local/Signing.xcconfig` (gitignored) and run from Xcode.
