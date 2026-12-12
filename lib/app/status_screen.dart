@@ -4,20 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/status_model.dart';
 import '../detect/fake_detectors.dart';
+import '../sync/host_client.dart';
+import '../sync/protocol.dart';
+import '../sync/sync_coordinator.dart';
 import 'settings_screen.dart';
 import 'spike_screen.dart';
 import 'status_controller.dart';
 
-/// Main Phase 2 screen: derived status card, help text, and quick actions.
+/// Main app screen: derived status card, help text, LAN sync devices, and actions.
 class StatusScreen extends StatefulWidget {
   const StatusScreen({
     super.key,
     required this.controller,
     this.fakeRig,
+    this.fakePeersRig,
   });
 
   final StatusController controller;
   final FakeHardwareRig? fakeRig;
+  final FakeLanPeersRig? fakePeersRig;
 
   @override
   State<StatusScreen> createState() => _StatusScreenState();
@@ -47,6 +52,7 @@ class _StatusScreenState extends State<StatusScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
+    unawaited(widget.fakePeersRig?.dispose());
     widget.fakeRig?.dispose();
     widget.controller.dispose();
     super.dispose();
@@ -54,10 +60,18 @@ class _StatusScreenState extends State<StatusScreen>
 
   String _fmtTime(DateTime? dt) {
     if (dt == null) return '—';
-    final h = dt.hour.toString().padLeft(2, '0');
-    final m = dt.minute.toString().padLeft(2, '0');
-    final s = dt.second.toString().padLeft(2, '0');
+    final local = dt.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
+    final s = local.second.toString().padLeft(2, '0');
     return '$h:$m:$s';
+  }
+
+  String _fmtHourMinute(DateTime dt) {
+    final local = dt.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
+    return '$h:$m';
   }
 
   _StatusVisuals _visualsFor(DerivedStatus status) {
@@ -77,6 +91,13 @@ class _StatusScreenState extends State<StatusScreen>
           background: Colors.blueGrey.shade50,
           foreground: Colors.blueGrey.shade900,
           icon: Icons.check_circle_outline,
+        );
+      case StatusSeverity.red:
+        return _StatusVisuals(
+          accent: Colors.red.shade700,
+          background: Colors.red.shade50,
+          foreground: Colors.red.shade900,
+          icon: Icons.devices_other,
         );
       case StatusSeverity.redAmber:
         return _StatusVisuals(
@@ -124,6 +145,7 @@ class _StatusScreenState extends State<StatusScreen>
     final status = widget.controller.status;
     final visuals = _visualsFor(status);
     final isFake = widget.fakeRig != null;
+    final hasSync = widget.controller.syncCoordinator != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -163,11 +185,19 @@ class _StatusScreenState extends State<StatusScreen>
               _buildStatusCard(theme, status, visuals),
               const SizedBox(height: 16),
               _buildHelpCard(theme, status),
+              if (hasSync) ...[
+                const SizedBox(height: 16),
+                _buildLanSyncCard(theme),
+              ],
               const SizedBox(height: 16),
               _buildActionsRow(theme),
               if (widget.fakeRig != null) ...[
                 const SizedBox(height: 20),
                 _buildFakeScenarioCard(theme, widget.fakeRig!),
+              ],
+              if (widget.fakePeersRig != null) ...[
+                const SizedBox(height: 12),
+                _buildFakePeersCard(theme, widget.fakePeersRig!),
               ],
             ],
           ),
@@ -247,7 +277,9 @@ class _StatusScreenState extends State<StatusScreen>
     final heading =
         status.kind == LocalStatusKind.heldByThisDeviceBle ||
             status.kind == LocalStatusKind.heldByThisDeviceBudPro ||
-            status.kind == LocalStatusKind.takenByOtherOrOff
+            status.kind == LocalStatusKind.takenByKnownDevice ||
+            status.kind == LocalStatusKind.takenByOtherOrOff ||
+            status.kind == LocalStatusKind.multipleHolders
         ? 'How to free it'
         : 'Next step';
     return Card(
@@ -275,6 +307,164 @@ class _StatusScreenState extends State<StatusScreen>
     );
   }
 
+  Widget _buildLanSyncCard(ThemeData theme) {
+    final sync = widget.controller.syncState;
+    final devices = widget.controller.syncDevices;
+    final localId = widget.controller.settings.deviceId;
+
+    String subtitle;
+    IconData leadingIcon;
+    Color iconColor;
+
+    if (!sync.syncEnabled) {
+      subtitle = 'LAN sync is turned off in Settings.';
+      leadingIcon = Icons.wifi_off;
+      iconColor = theme.colorScheme.outline;
+    } else if (sync.isSharedAvailable) {
+      if (sync.hostMode && sync.hostPort != null) {
+        subtitle = 'Host active on port ${sync.hostPort}';
+      } else if (sync.targetUri != null) {
+        subtitle =
+            'Connected to ${sync.targetUri!.host}:${sync.targetUri!.port}';
+      } else {
+        subtitle = 'Connected';
+      }
+      leadingIcon = Icons.wifi;
+      iconColor = Colors.green.shade700;
+    } else if (sync.connectionState == SyncConnectionState.connecting) {
+      subtitle = 'Shared status unavailable — connecting to host…';
+      leadingIcon = Icons.sync;
+      iconColor = Colors.amber.shade800;
+    } else if (sync.hostError != null) {
+      subtitle = 'Shared status unavailable — ${sync.hostError}';
+      leadingIcon = Icons.cloud_off;
+      iconColor = Colors.deepOrange.shade700;
+    } else {
+      subtitle = sync.hostMode
+          ? 'Shared status unavailable — starting host…'
+          : 'Shared status unavailable — searching for host on LAN…';
+      leadingIcon = Icons.cloud_off;
+      iconColor = Colors.amber.shade800;
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(leadingIcon, size: 20, color: iconColor),
+                const SizedBox(width: 8),
+                Text('Devices on LAN', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                if (sync.syncEnabled && sync.isSharedAvailable)
+                  Text(
+                    '${devices.length} ${devices.length == 1 ? 'device' : 'devices'}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (sync.isSharedAvailable && devices.isNotEmpty) ...[
+              const Divider(height: 20),
+              for (final device in devices)
+                _buildDeviceRow(
+                  theme,
+                  device,
+                  isLocal: device.deviceId == localId,
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeviceRow(
+    ThemeData theme,
+    DeviceSyncSnapshot device, {
+    required bool isLocal,
+  }) {
+    final IconData platformIcon;
+    switch (device.platform.toLowerCase()) {
+      case 'windows':
+      case 'macos':
+      case 'linux':
+        platformIcon = Icons.computer;
+      case 'ios':
+        platformIcon = Icons.tablet_mac;
+      case 'android':
+        platformIcon = Icons.phone_android;
+      default:
+        platformIcon = Icons.devices;
+    }
+
+    final String statusLabel;
+    final Color statusColor;
+    if (device.stale) {
+      statusLabel = 'Stale (last seen ${_fmtHourMinute(device.lastSeenAt)})';
+      statusColor = Colors.amber.shade800;
+    } else if (device.link == DeviceLinkKind.ble) {
+      statusLabel = 'Holding (Bluetooth)';
+      statusColor = isLocal ? Colors.green.shade700 : Colors.red.shade700;
+    } else if (device.link == DeviceLinkKind.budpro) {
+      statusLabel = device.budproActive
+          ? 'Holding (Bud Pro · active)'
+          : 'Holding (Bud Pro)';
+      statusColor = isLocal ? Colors.green.shade700 : Colors.red.shade700;
+    } else if (device.uhostAdvertSeenAt != null) {
+      statusLabel = 'Online · sees Uhost free';
+      statusColor = Colors.blueGrey.shade700;
+    } else {
+      statusLabel = 'Online';
+      statusColor = theme.colorScheme.onSurfaceVariant;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(
+            platformIcon,
+            size: 20,
+            color: device.stale
+                ? theme.colorScheme.outline
+                : theme.colorScheme.onSurface,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isLocal ? '${device.name} (this device)' : device.name,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: isLocal ? FontWeight.w600 : FontWeight.w500,
+                    color: device.stale ? theme.colorScheme.outline : null,
+                  ),
+                ),
+                Text(
+                  statusLabel,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: statusColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildActionsRow(ThemeData theme) {
     final scanning = widget.controller.isScanning;
     return Wrap(
@@ -282,7 +472,9 @@ class _StatusScreenState extends State<StatusScreen>
       runSpacing: 8,
       children: [
         FilledButton.icon(
-          onPressed: scanning ? null : () => unawaited(widget.controller.scanNow()),
+          onPressed: scanning
+              ? null
+              : () => unawaited(widget.controller.scanNow()),
           icon: Icon(scanning ? Icons.hourglass_top : Icons.radar),
           label: Text(scanning ? 'Scanning…' : 'Scan now'),
         ),
@@ -317,6 +509,42 @@ class _StatusScreenState extends State<StatusScreen>
                     selected: rig.scenario == scenario,
                     onSelected: (_) {
                       setState(() => rig.applyScenario(scenario));
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFakePeersCard(ThemeData theme, FakeLanPeersRig peersRig) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Fake LAN peers (--fake)',
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final preset in FakeLanPeerPreset.values)
+                  FilterChip(
+                    label: Text(preset.label),
+                    selected: peersRig.isActive(preset),
+                    onSelected: (_) {
+                      unawaited(
+                        peersRig.toggle(preset).then((_) {
+                          if (mounted) setState(() {});
+                        }),
+                      );
                     },
                   ),
               ],

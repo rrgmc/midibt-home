@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- LAN sync (WebSocket + mDNS/NSD discovery) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
     <!-- Bluetooth LE passive scanning and querying connected system devices -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"

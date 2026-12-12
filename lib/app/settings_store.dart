@@ -1,10 +1,12 @@
 import 'dart:io' show Platform;
+import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_settings.dart';
 import '../detect/ble_signals.dart';
+import '../sync/protocol.dart';
 
 /// Persistence interface for [AppSettings].
 abstract class SettingsStore {
@@ -12,9 +14,22 @@ abstract class SettingsStore {
   Future<void> save(AppSettings settings);
 }
 
+/// Generates a compact random device identifier (16 lowercase hex characters).
+String generateDeviceId() {
+  final rng = Random.secure();
+  final buffer = StringBuffer();
+  for (var i = 0; i < 16; i++) {
+    buffer.write(rng.nextInt(16).toRadixString(16));
+  }
+  return buffer.toString();
+}
+
 /// In-memory [SettingsStore] for tests and ephemeral runs.
 class InMemorySettingsStore implements SettingsStore {
-  InMemorySettingsStore([this._settings = const AppSettings()]);
+  InMemorySettingsStore([AppSettings settings = const AppSettings()])
+    : _settings = settings.deviceId.isEmpty
+          ? settings.copyWith(deviceId: 'local-test-device')
+          : settings;
 
   AppSettings _settings;
 
@@ -29,10 +44,15 @@ class InMemorySettingsStore implements SettingsStore {
 
 /// Cross-platform [SettingsStore] backed by `shared_preferences`.
 class SharedPreferencesSettingsStore implements SettingsStore {
+  static const _kDeviceId = 'midibt.device_id';
   static const _kDeviceName = 'midibt.device_name';
   static const _kUhostNameMatch = 'midibt.uhost_name_match';
   static const _kRememberedUhostId = 'midibt.remembered_uhost_remote_id';
   static const _kListenToBudPro = 'midibt.listen_to_budpro';
+  static const _kSyncEnabled = 'midibt.sync_enabled';
+  static const _kHostMode = 'midibt.host_mode';
+  static const _kSyncPort = 'midibt.sync_port';
+  static const _kManualHostAddress = 'midibt.manual_host_address';
 
   String _defaultDeviceName() {
     if (kIsWeb) return 'Web browser';
@@ -43,15 +63,31 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     return Platform.operatingSystem;
   }
 
+  bool _defaultHostMode() {
+    if (kIsWeb) return false;
+    return Platform.isWindows;
+  }
+
   @override
   Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
+    var deviceId = prefs.getString(_kDeviceId)?.trim();
+    if (deviceId == null || deviceId.isEmpty) {
+      deviceId = generateDeviceId();
+      await prefs.setString(_kDeviceId, deviceId);
+    }
+
     final storedName = prefs.getString(_kDeviceName);
     final storedMatch = prefs.getString(_kUhostNameMatch);
     final rememberedId = prefs.getString(_kRememberedUhostId);
     final listenToBudPro = prefs.getBool(_kListenToBudPro);
+    final syncEnabled = prefs.getBool(_kSyncEnabled);
+    final hostMode = prefs.getBool(_kHostMode);
+    final syncPort = prefs.getInt(_kSyncPort);
+    final manualHost = prefs.getString(_kManualHostAddress);
 
     return AppSettings(
+      deviceId: deviceId,
       deviceName: (storedName != null && storedName.trim().isNotEmpty)
           ? storedName
           : _defaultDeviceName(),
@@ -63,12 +99,23 @@ class SharedPreferencesSettingsStore implements SettingsStore {
           ? rememberedId
           : null,
       listenToBudPro: listenToBudPro ?? true,
+      syncEnabled: syncEnabled ?? true,
+      hostMode: hostMode ?? _defaultHostMode(),
+      syncPort: (syncPort != null && syncPort > 0 && syncPort <= 65535)
+          ? syncPort
+          : kDefaultSyncPort,
+      manualHostAddress: (manualHost != null && manualHost.trim().isNotEmpty)
+          ? manualHost.trim()
+          : null,
     );
   }
 
   @override
   Future<void> save(AppSettings settings) async {
     final prefs = await SharedPreferences.getInstance();
+    if (settings.deviceId.isNotEmpty) {
+      await prefs.setString(_kDeviceId, settings.deviceId);
+    }
     await prefs.setString(_kDeviceName, settings.deviceName);
     await prefs.setString(_kUhostNameMatch, settings.uhostNameMatch);
     if (settings.rememberedUhostRemoteId == null ||
@@ -81,5 +128,17 @@ class SharedPreferencesSettingsStore implements SettingsStore {
       );
     }
     await prefs.setBool(_kListenToBudPro, settings.listenToBudPro);
+    await prefs.setBool(_kSyncEnabled, settings.syncEnabled);
+    await prefs.setBool(_kHostMode, settings.hostMode);
+    await prefs.setInt(_kSyncPort, settings.syncPort);
+    if (settings.manualHostAddress == null ||
+        settings.manualHostAddress!.trim().isEmpty) {
+      await prefs.remove(_kManualHostAddress);
+    } else {
+      await prefs.setString(
+        _kManualHostAddress,
+        settings.manualHostAddress!.trim(),
+      );
+    }
   }
 }

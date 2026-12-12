@@ -1,33 +1,57 @@
 import '../detect/ble_signals.dart';
+import '../sync/protocol.dart';
 
-/// User-configurable local settings for Phase 2 (and device identity for Phase 3).
+/// User-configurable local and LAN sync settings.
 class AppSettings {
   const AppSettings({
+    this.deviceId = '',
     this.deviceName = 'This device',
     this.uhostNameMatch = kDefaultUhostName,
     this.rememberedUhostRemoteId,
     this.listenToBudPro = true,
+    this.syncEnabled = true,
+    this.hostMode = false,
+    this.syncPort = kDefaultSyncPort,
+    this.manualHostAddress,
   });
 
+  final String deviceId;
   final String deviceName;
   final String uhostNameMatch;
   final String? rememberedUhostRemoteId;
   final bool listenToBudPro;
+  final bool syncEnabled;
+  final bool hostMode;
+  final int syncPort;
+  final String? manualHostAddress;
 
   AppSettings copyWith({
+    String? deviceId,
     String? deviceName,
     String? uhostNameMatch,
     String? rememberedUhostRemoteId,
     bool clearRememberedUhostRemoteId = false,
     bool? listenToBudPro,
+    bool? syncEnabled,
+    bool? hostMode,
+    int? syncPort,
+    String? manualHostAddress,
+    bool clearManualHostAddress = false,
   }) {
     return AppSettings(
+      deviceId: deviceId ?? this.deviceId,
       deviceName: deviceName ?? this.deviceName,
       uhostNameMatch: uhostNameMatch ?? this.uhostNameMatch,
       rememberedUhostRemoteId: clearRememberedUhostRemoteId
           ? null
           : (rememberedUhostRemoteId ?? this.rememberedUhostRemoteId),
       listenToBudPro: listenToBudPro ?? this.listenToBudPro,
+      syncEnabled: syncEnabled ?? this.syncEnabled,
+      hostMode: hostMode ?? this.hostMode,
+      syncPort: syncPort ?? this.syncPort,
+      manualHostAddress: clearManualHostAddress
+          ? null
+          : (manualHostAddress ?? this.manualHostAddress),
     );
   }
 
@@ -35,17 +59,27 @@ class AppSettings {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is AppSettings &&
+        other.deviceId == deviceId &&
         other.deviceName == deviceName &&
         other.uhostNameMatch == uhostNameMatch &&
         other.rememberedUhostRemoteId == rememberedUhostRemoteId &&
-        other.listenToBudPro == listenToBudPro;
+        other.listenToBudPro == listenToBudPro &&
+        other.syncEnabled == syncEnabled &&
+        other.hostMode == hostMode &&
+        other.syncPort == syncPort &&
+        other.manualHostAddress == manualHostAddress;
   }
 
   @override
   int get hashCode => Object.hash(
+    deviceId,
     deviceName,
     uhostNameMatch,
     rememberedUhostRemoteId,
     listenToBudPro,
+    syncEnabled,
+    hostMode,
+    syncPort,
+    manualHostAddress,
   );
 }

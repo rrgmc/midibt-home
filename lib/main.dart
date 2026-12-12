@@ -1,11 +1,16 @@
+import 'dart:io' show InternetAddress;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app/settings_store.dart';
 import 'app/status_controller.dart';
 import 'app/status_screen.dart';
+import 'core/app_settings.dart';
 import 'detect/ble_detector.dart';
 import 'detect/budpro_detector.dart';
 import 'detect/fake_detectors.dart';
+import 'sync/discovery.dart';
+import 'sync/sync_coordinator.dart';
 
 const bool _kFakeFromEnv = bool.fromEnvironment('FAKE', defaultValue: false);
 
@@ -26,6 +31,7 @@ class MidiBatonApp extends StatefulWidget {
 
 class _MidiBatonAppState extends State<MidiBatonApp> {
   FakeHardwareRig? _fakeRig;
+  FakeLanPeersRig? _fakePeersRig;
   late final StatusController _controller;
 
   @override
@@ -34,10 +40,25 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
     if (widget.useFake) {
       final rig = FakeHardwareRig();
       _fakeRig = rig;
+      final sync = SyncCoordinator(
+        announcer: NoopSyncAnnouncer(),
+        discovery: NoopSyncDiscovery(),
+        hostBindAddress: InternetAddress.loopbackIPv4,
+        forceEphemeralHostPort: true,
+      );
+      _fakePeersRig = FakeLanPeersRig(sync);
       _controller = StatusController(
         bleDetector: rig.ble,
         midiDetector: rig.midi,
-        settingsStore: InMemorySettingsStore(),
+        settingsStore: InMemorySettingsStore(
+          const AppSettings(
+            deviceId: 'fake-local',
+            deviceName: 'This PC (fake)',
+            syncEnabled: true,
+            hostMode: true,
+          ),
+        ),
+        syncCoordinator: sync,
         ignoreAdapterOff: false,
       );
     } else {
@@ -45,6 +66,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
         bleDetector: FlutterBluePlusBleDetector(),
         midiDetector: FlutterMidiCommandDetector(),
         settingsStore: SharedPreferencesSettingsStore(),
+        syncCoordinator: SyncCoordinator(),
       );
     }
   }
@@ -60,6 +82,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
       home: StatusScreen(
         controller: _controller,
         fakeRig: _fakeRig,
+        fakePeersRig: _fakePeersRig,
       ),
     );
   }

@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
 import '../detect/ble_signals.dart';
+import '../sync/protocol.dart';
 
-/// Settings screen for device name, Uhost matching, and Bud Pro listening.
+/// Settings screen for device name, Uhost matching, Bud Pro listening, and LAN sync.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -21,7 +22,11 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _deviceNameController;
   late final TextEditingController _uhostMatchController;
+  late final TextEditingController _syncPortController;
+  late final TextEditingController _manualHostController;
   late bool _listenToBudPro;
+  late bool _syncEnabled;
+  late bool _hostMode;
   String? _rememberedUhostId;
   bool _saving = false;
 
@@ -34,7 +39,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _uhostMatchController = TextEditingController(
       text: widget.initialSettings.uhostNameMatch,
     );
+    _syncPortController = TextEditingController(
+      text: widget.initialSettings.syncPort.toString(),
+    );
+    _manualHostController = TextEditingController(
+      text: widget.initialSettings.manualHostAddress ?? '',
+    );
     _listenToBudPro = widget.initialSettings.listenToBudPro;
+    _syncEnabled = widget.initialSettings.syncEnabled;
+    _hostMode = widget.initialSettings.hostMode;
     _rememberedUhostId = widget.initialSettings.rememberedUhostRemoteId;
   }
 
@@ -42,6 +55,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _deviceNameController.dispose();
     _uhostMatchController.dispose();
+    _syncPortController.dispose();
+    _manualHostController.dispose();
     super.dispose();
   }
 
@@ -49,13 +64,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _saving = true);
     final deviceName = _deviceNameController.text.trim();
     final uhostMatch = _uhostMatchController.text.trim();
-    final next = AppSettings(
+    final parsedPort = int.tryParse(_syncPortController.text.trim());
+    final syncPort =
+        (parsedPort != null && parsedPort > 0 && parsedPort <= 65535)
+        ? parsedPort
+        : kDefaultSyncPort;
+    final manualHost = _manualHostController.text.trim();
+
+    final next = widget.initialSettings.copyWith(
       deviceName: deviceName.isEmpty
           ? widget.initialSettings.deviceName
           : deviceName,
       uhostNameMatch: uhostMatch.isEmpty ? kDefaultUhostName : uhostMatch,
       rememberedUhostRemoteId: _rememberedUhostId,
+      clearRememberedUhostRemoteId: _rememberedUhostId == null,
       listenToBudPro: _listenToBudPro,
+      syncEnabled: _syncEnabled,
+      hostMode: _hostMode,
+      syncPort: syncPort,
+      manualHostAddress: manualHost.isEmpty ? null : manualHost,
+      clearManualHostAddress: manualHost.isEmpty,
     );
     await widget.onSave(next);
     if (!mounted) return;
@@ -79,6 +107,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text('Device & Detection', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 12),
           TextField(
             controller: _deviceNameController,
             decoration: const InputDecoration(
@@ -98,9 +128,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Case-insensitive substring (default: WIDI Uhost). Useful if renamed in the WIDI app.',
               border: OutlineInputBorder(),
             ),
-            textInputAction: TextInputAction.done,
+            textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Listen for Bud Pro MIDI activity'),
@@ -110,7 +140,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _listenToBudPro,
             onChanged: (value) => setState(() => _listenToBudPro = value),
           ),
-          const Divider(height: 24),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Remembered Uhost Bluetooth ID'),
@@ -127,6 +156,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: const Text('Clear'),
                   ),
           ),
+          const Divider(height: 28),
+          Text('LAN Sync', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Enable LAN sync'),
+            subtitle: const Text(
+              'Share keyboard holder status with your other devices on the same Wi-Fi/LAN.',
+            ),
+            value: _syncEnabled,
+            onChanged: (value) => setState(() => _syncEnabled = value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Act as LAN sync host'),
+            subtitle: const Text(
+              'Runs the local sync server and announces _midibt._tcp (default on Windows).',
+            ),
+            value: _hostMode,
+            onChanged: _syncEnabled
+                ? (value) => setState(() => _hostMode = value)
+                : null,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _syncPortController,
+            enabled: _syncEnabled,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Sync port',
+              helperText: 'WebSocket port (default: $kDefaultSyncPort).',
+              border: OutlineInputBorder(),
+            ),
+            textInputAction: TextInputAction.next,
+          ),
+          if (_syncEnabled && !_hostMode) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _manualHostController,
+              decoration: const InputDecoration(
+                labelText: 'Manual host address (optional)',
+                helperText:
+                    'Leave blank to auto-discover via mDNS (_midibt._tcp). Format: host or host:port.',
+                border: OutlineInputBorder(),
+              ),
+              textInputAction: TextInputAction.done,
+            ),
+          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: _saving ? null : _save,

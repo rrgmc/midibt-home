@@ -1,5 +1,6 @@
 import '../detect/ble_signals.dart';
 import '../detect/midi_signals.dart';
+import '../sync/protocol.dart';
 import 'status_model.dart';
 
 /// Default window during which a Uhost BLE advert counts as "Free".
@@ -291,4 +292,110 @@ String _formatAge(Duration age) {
   if (seconds < 60) return '${seconds}s ago';
   final minutes = age.inMinutes;
   return '${minutes}m ago';
+}
+
+/// Combines the device's [local] derived status with the latest LAN sync
+/// [sharedSnapshot] from the host (if connected).
+///
+/// When [sharedSnapshot] is null (host offline or sync disabled), this falls
+/// back directly to [local].
+DerivedStatus deriveDisplayStatus({
+  required DerivedStatus local,
+  required SnapshotMessage? sharedSnapshot,
+  required String localDeviceId,
+}) {
+  if (sharedSnapshot == null) return local;
+
+  final localHolds =
+      local.kind == LocalStatusKind.heldByThisDeviceBle ||
+      local.kind == LocalStatusKind.heldByThisDeviceBudPro;
+
+  if (sharedSnapshot.derivedState == SharedDerivedState.multipleHolders) {
+    final holderNames = sharedSnapshot.holders.map((id) {
+      final dev = sharedSnapshot.deviceById(id);
+      return dev?.name ?? id;
+    }).toList();
+    return DerivedStatus(
+      kind: LocalStatusKind.multipleHolders,
+      severity: StatusSeverity.amber,
+      title: 'Conflict: multiple holders',
+      detail:
+          'Reported held by ${holderNames.join(' and ')} at the same time.',
+      helpText:
+          'Check those devices, or hold the Uhost button for 3 s (Force Peripheral) to reset all links.',
+      budProStatus: local.budProStatus,
+      derivedAt: local.derivedAt,
+      matchedUhostRemoteId: local.matchedUhostRemoteId,
+      uhostAdvertSeenAt: local.uhostAdvertSeenAt,
+      uhostAdvertRssi: local.uhostAdvertRssi,
+    );
+  }
+
+  if (localHolds) {
+    return local;
+  }
+
+  switch (sharedSnapshot.derivedState) {
+    case SharedDerivedState.held:
+      final holderId = sharedSnapshot.holder;
+      if (holderId == null || holderId == localDeviceId) {
+        return local;
+      }
+      final holderDevice = sharedSnapshot.deviceById(holderId);
+      final holderName = holderDevice?.name ?? holderId;
+      final isBudPro = holderDevice?.link == DeviceLinkKind.budpro;
+      final detail = isBudPro
+          ? (holderDevice!.budproActive
+                ? 'Held by $holderName via WIDI Bud Pro (active).'
+                : 'Held by $holderName via WIDI Bud Pro.')
+          : 'Held by $holderName via Bluetooth.';
+      final helpText = isBudPro
+          ? 'Unplug the WIDI Bud Pro dongle from $holderName. '
+                'Fallback: hold the Uhost button for 3 s (Force Peripheral).'
+          : 'Turn off Bluetooth on $holderName or disconnect in its music app. '
+                'Fallback: hold the Uhost button for 3 s (Force Peripheral).';
+      return DerivedStatus(
+        kind: LocalStatusKind.takenByKnownDevice,
+        severity: StatusSeverity.red,
+        title: 'Taken by $holderName',
+        detail: detail,
+        helpText: helpText,
+        budProStatus: local.budProStatus,
+        derivedAt: local.derivedAt,
+        holderDeviceId: holderId,
+        holderDeviceName: holderName,
+      );
+
+    case SharedDerivedState.free:
+      if (local.kind == LocalStatusKind.free) {
+        return local;
+      }
+      DeviceSyncSnapshot? reporter;
+      for (final device in sharedSnapshot.devices) {
+        if (!device.stale && device.uhostAdvertSeenAt != null) {
+          reporter = device;
+          break;
+        }
+      }
+      final reporterLabel = reporter != null
+          ? 'Seen advertising by ${reporter.name} on the LAN.'
+          : 'Seen advertising by another device on the LAN.';
+      return DerivedStatus(
+        kind: LocalStatusKind.free,
+        severity: StatusSeverity.grey,
+        title: 'Free',
+        detail: reporterLabel,
+        helpText:
+            'Ready to connect from any device’s Bluetooth MIDI or music app settings.',
+        budProStatus: local.budProStatus,
+        derivedAt: local.derivedAt,
+      );
+
+    case SharedDerivedState.unknownHolderOrOff:
+      return local;
+
+    case SharedDerivedState.multipleHolders:
+      // Handled above.
+      return local;
+  }
 }
