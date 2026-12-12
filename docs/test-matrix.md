@@ -50,3 +50,40 @@ Manual checks of the request-keyboard flow and the Windows tray. "Fake" means ch
 | **Close to tray**: closing hides the window, host keeps running; tray icon opens it again | **PASS** — v0.1.1-rc.1: closing hid the window and the host stayed up; clicking the tray icon (tooltip "MIDIBT Home — \<status\>") brought it back; Quit in the right-click menu ended the process. | n/a | n/a | n/a |
 | **Start at sign-in**: setting writes the HKCU Run key with `--tray`; sign-in starts hidden in the tray | **PASS** — v0.1.1-rc.1: started from a terminal with `--tray`, the app started hidden in the tray; turning the switch on wrote `"…\midibt_home.exe" --tray` to the real HKCU Run key, and the switch reads it back. _TODO_: a real sign-in. Test from an instance started outside the Claude desktop app, whose registry view is private. | n/a | n/a | n/a |
 | **Single instance**: a second launch shows the running one instead of starting a second host | **PASS** — v0.1.1-rc.1: with the running instance hidden in the tray, launching the exe again exited at once and the hidden window came back; still one process. | n/a | n/a | n/a |
+
+# Phase 6 — Managing the connection
+
+Buttons come from each runner's `getCapabilities` and the status (`lib/core/connection_actions.dart`).
+"Fake" means checked with `--fake`. Run the checks with the Uhost and a second device at hand.
+
+## Buttons each platform shows
+
+| Status | Windows | Android | iOS / iPadOS | macOS |
+|---|---|---|---|---|
+| **Free** | Pair, Forget, Bluetooth settings | Connect, Pair, Forget, Bluetooth settings | Connect (picker) | Connect (Bluetooth window), Bluetooth settings, Audio MIDI Setup |
+| **Held here (Bluetooth)** | Forget, Bluetooth settings | Release (only a link this app opened), Forget, Bluetooth settings | Release | Release, Bluetooth settings, Audio MIDI Setup |
+| **Taken elsewhere / off** | Forget, Bluetooth settings | Forget, Bluetooth settings | none | Bluetooth settings, Audio MIDI Setup |
+
+## Checks
+
+| Check | Windows | Android | iOS / iPadOS | macOS |
+|---|---|---|---|---|
+| **Nothing connects without a tap**: start, resume, a status change and a LAN request leave the link alone | **PASS (fake)**: unit and widget tests; a request card shows Release but runs nothing | _TODO_ | _TODO_ | _TODO_ |
+| **Connect** while free takes the Uhost; the status turns "This device has it" | n/a (spike) | _TODO_ | _TODO_ | _TODO_ |
+| **Connect timeout**: with the Uhost off or taken, Connect fails after 15 s and nothing connects later | n/a | _TODO_ | n/a (OS picker) | n/a (OS window) |
+| **Release** drops the link and the Uhost advertises again within ~5 s, and stays free | n/a (spike) | _TODO_ | _TODO_ (does iPadOS reconnect at once?) | _TODO_ (does macOS reconnect at once?) |
+| **Pair** with the Uhost free | _TODO_ (does pairing leave the link up?) | _TODO_ | n/a | n/a |
+| **Forget** asks first, removes the pairing and drops the link | _TODO_ (does it drop a link held by Windows MIDI Services?) | _TODO_ (does Android allow `removeBond`?) | n/a | n/a |
+| **Bluetooth settings / Audio MIDI Setup** open the right screen | _TODO_ | _TODO_ | n/a | _TODO_ |
+| **Full handover**: request → holder taps Release → requester taps Connect, no system settings | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
+
+## Spike questions
+
+- **Android**: does the link stay up while the app is in the background, and after it is closed?
+  If not, a foreground service must hold the `MidiDevice` while this device holds the Uhost.
+- **Apple**: which UUID `MIDIBluetoothDriverDisconnect` takes (the app passes the
+  `CBPeripheral` identifier from `systemDevices`), and whether the OS reconnects right after.
+- **Windows**: whether pairing alone brings the link up on the old WinRT stack, whether closing
+  every MIDI port drops it, and whether Windows MIDI Services' `midi bluetooth connect` /
+  `disconnect` can serve Connect and Release.
+
