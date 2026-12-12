@@ -8,14 +8,18 @@ import '../core/status_derivation.dart';
 import '../core/status_model.dart';
 import '../detect/ble_signals.dart';
 import '../detect/midi_signals.dart';
+import '../sync/protocol.dart';
+import '../sync/sync_coordinator.dart';
 import 'settings_store.dart';
 
-/// Coordinates detectors, foreground scan timers, settings, and status derivation.
+/// Coordinates detectors, foreground scan timers, settings, LAN sync, and status derivation.
 class StatusController extends ChangeNotifier {
   StatusController({
     required this.bleDetector,
     required this.midiDetector,
     required this.settingsStore,
+    this.syncCoordinator,
+    this.appVersion = '1.0.0',
     bool? ignoreAdapterOff,
     DateTime Function()? clock,
     this.enablePeriodicTimers = true,
@@ -23,12 +27,15 @@ class StatusController extends ChangeNotifier {
        _clock = clock ?? DateTime.now {
     _ble = bleDetector.current;
     _midi = midiDetector.current;
-    _status = _deriveNow();
+    _localStatus = _deriveLocalNow();
+    _status = _deriveDisplayNow();
   }
 
   final BleDetector bleDetector;
   final MidiDetector midiDetector;
   final SettingsStore settingsStore;
+  final SyncCoordinator? syncCoordinator;
+  final String appVersion;
   final bool _ignoreAdapterOff;
   final DateTime Function() _clock;
   final bool enablePeriodicTimers;
@@ -36,6 +43,7 @@ class StatusController extends ChangeNotifier {
   AppSettings _settings = const AppSettings();
   late BleSnapshot _ble;
   late MidiSnapshot _midi;
+  late DerivedStatus _localStatus;
   late DerivedStatus _status;
 
   StreamSubscription<BleSnapshot>? _bleSub;
@@ -50,8 +58,18 @@ class StatusController extends ChangeNotifier {
   AppSettings get settings => _settings;
   BleSnapshot get ble => _ble;
   MidiSnapshot get midi => _midi;
+  DerivedStatus get localStatus => _localStatus;
   DerivedStatus get status => _status;
   bool get isScanning => _ble.isScanning;
+  SyncCoordinatorState get syncState =>
+      syncCoordinator?.state ?? const SyncCoordinatorState();
+  List<DeviceSyncSnapshot> get syncDevices =>
+      syncState.latestSnapshot?.devices ?? const [];
+
+  String get _platformName {
+    if (kIsWeb) return 'web';
+    return Platform.operatingSystem;
+  }
 
   Future<void> start() async {
     if (_started || _disposed) return;
@@ -59,6 +77,8 @@ class StatusController extends ChangeNotifier {
 
     _settings = await settingsStore.load();
     if (_disposed) return;
+
+    syncCoordinator?.addListener(_onSyncChanged);
 
     _bleSub = bleDetector.snapshots.listen((snap) {
       _ble = snap;
@@ -75,6 +95,15 @@ class StatusController extends ChangeNotifier {
 
     await midiDetector.setBudProListening(_settings.listenToBudPro);
     if (_disposed) return;
+
+    if (syncCoordinator != null) {
+      await syncCoordinator!.configure(
+        settings: _settings,
+        platform: _platformName,
+        appVersion: appVersion,
+      );
+      if (_disposed) return;
+    }
 
     _recompute();
     await scanNow();
@@ -119,6 +148,14 @@ class StatusController extends ChangeNotifier {
     if (prevListen != next.listenToBudPro) {
       await midiDetector.setBudProListening(next.listenToBudPro);
     }
+    if (syncCoordinator != null) {
+      await syncCoordinator!.configure(
+        settings: next,
+        platform: _platformName,
+        appVersion: appVersion,
+      );
+    }
+    if (_disposed) return;
     _recompute();
   }
 
@@ -126,6 +163,12 @@ class StatusController extends ChangeNotifier {
     await updateSettings(
       _settings.copyWith(clearRememberedUhostRemoteId: true),
     );
+  }
+
+  void _onSyncChanged() {
+    if (_disposed) return;
+    _status = _deriveDisplayNow();
+    notifyListeners();
   }
 
   void _startForegroundTimers() {
@@ -163,7 +206,7 @@ class StatusController extends ChangeNotifier {
     _tickTimer = null;
   }
 
-  DerivedStatus _deriveNow() {
+  DerivedStatus _deriveLocalNow() {
     return deriveLocalStatus(
       ble: _ble,
       midi: _midi,
@@ -174,12 +217,20 @@ class StatusController extends ChangeNotifier {
     );
   }
 
+  DerivedStatus _deriveDisplayNow() {
+    return deriveDisplayStatus(
+      local: _localStatus,
+      sharedSnapshot: syncCoordinator?.state.latestSnapshot,
+      localDeviceId: _settings.deviceId,
+    );
+  }
+
   void _recompute() {
     if (_disposed) return;
-    final next = _deriveNow();
-    _status = next;
+    final nextLocal = _deriveLocalNow();
+    _localStatus = nextLocal;
 
-    final matchedId = next.matchedUhostRemoteId;
+    final matchedId = nextLocal.matchedUhostRemoteId;
     if (matchedId != null &&
         matchedId.isNotEmpty &&
         matchedId != _settings.rememberedUhostRemoteId) {
@@ -187,6 +238,13 @@ class StatusController extends ChangeNotifier {
       unawaited(settingsStore.save(_settings));
     }
 
+    syncCoordinator?.publishLocalStatus(
+      deviceId: _settings.deviceId,
+      local: nextLocal,
+      ble: _ble,
+    );
+
+    _status = _deriveDisplayNow();
     notifyListeners();
   }
 
@@ -194,10 +252,12 @@ class StatusController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _stopForegroundTimers();
+    syncCoordinator?.removeListener(_onSyncChanged);
     unawaited(_bleSub?.cancel());
     unawaited(_midiSub?.cancel());
     unawaited(bleDetector.dispose());
     unawaited(midiDetector.dispose());
+    syncCoordinator?.dispose();
     super.dispose();
   }
 }

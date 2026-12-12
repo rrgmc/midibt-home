@@ -5,6 +5,8 @@ import 'package:midibt_poc1/app/status_controller.dart';
 import 'package:midibt_poc1/app/status_screen.dart';
 import 'package:midibt_poc1/core/app_settings.dart';
 import 'package:midibt_poc1/detect/fake_detectors.dart';
+import 'package:midibt_poc1/sync/discovery.dart';
+import 'package:midibt_poc1/sync/sync_coordinator.dart';
 
 void main() {
   testWidgets('StatusScreen renders derived states and switches fake scenarios', (
@@ -141,5 +143,47 @@ void main() {
     rig.applyScenario(FakeScenario.uhostFree);
     await tester.pumpAndSettle();
     expect(find.text('Free'), findsOneWidget);
+  });
+
+  testWidgets('StatusScreen shows Shared status unavailable when offline', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 12, 10, 0, 0);
+    final rig = FakeHardwareRig(
+      initialScenario: FakeScenario.uhostFree,
+      clock: () => now,
+    );
+    final sync = SyncCoordinator(
+      announcer: NoopSyncAnnouncer(),
+      discovery: NoopSyncDiscovery(),
+      clock: () => now,
+    );
+    final controller = StatusController(
+      bleDetector: rig.ble,
+      midiDetector: rig.midi,
+      settingsStore: InMemorySettingsStore(
+        const AppSettings(
+          deviceId: 'client-1',
+          deviceName: 'Test Tablet',
+          syncEnabled: true,
+          hostMode: false,
+        ),
+      ),
+      syncCoordinator: sync,
+      ignoreAdapterOff: false,
+      clock: () => now,
+      enablePeriodicTimers: false,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatusScreen(controller: controller, fakeRig: rig),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.text('Devices on LAN'), findsOneWidget);
+    expect(find.textContaining('Shared status unavailable'), findsOneWidget);
   });
 }

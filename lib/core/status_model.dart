@@ -9,6 +9,12 @@ enum LocalStatusKind {
   /// The Uhost was recently seen advertising the BLE MIDI service (not held).
   free,
 
+  /// Another known device on the LAN reported holding the interface.
+  takenByKnownDevice,
+
+  /// Multiple devices on the LAN reported holding the interface at once.
+  multipleHolders,
+
   /// Not connected here and not advertising: held by another device or powered off.
   takenByOtherOrOff,
 
@@ -24,10 +30,13 @@ enum StatusSeverity {
   /// Interface is free / advertising.
   grey,
 
-  /// Taken by another device or powered off.
+  /// Taken by a known device on the LAN.
+  red,
+
+  /// Taken by an unknown device or powered off.
   redAmber,
 
-  /// Unknown (Bluetooth off, permission missing, or stale).
+  /// Unknown (Bluetooth off, permission missing, stale, or conflict).
   amber,
 }
 
@@ -46,7 +55,7 @@ enum BudProLinkStatus {
   pluggedInIdle,
 }
 
-/// Pure-Dart derived status shown in the UI and later reported over LAN sync.
+/// Pure-Dart derived status shown in the UI and reported over LAN sync.
 class DerivedStatus {
   const DerivedStatus({
     required this.kind,
@@ -59,6 +68,8 @@ class DerivedStatus {
     this.matchedUhostRemoteId,
     this.uhostAdvertSeenAt,
     this.uhostAdvertRssi,
+    this.holderDeviceId,
+    this.holderDeviceName,
   });
 
   final LocalStatusKind kind;
@@ -71,4 +82,6 @@ class DerivedStatus {
   final String? matchedUhostRemoteId;
   final DateTime? uhostAdvertSeenAt;
   final int? uhostAdvertRssi;
+  final String? holderDeviceId;
+  final String? holderDeviceName;
 }
