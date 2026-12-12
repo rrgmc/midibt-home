@@ -20,6 +20,10 @@ Fill each cell with what the spike screen reports (pass/fail + brief note).
 
 `FlutterBluePlus.scanResults` re-sends every result of the current scan each time a new advert arrives. Each advert must use `ScanResult.timeStamp` as its last-seen time. Stamping all of them with the current time kept a Uhost that had stopped advertising looking fresh (found on macOS, fixed for every platform).
 
+## macOS handover note
+
+Disconnecting the Uhost in Audio MIDI Setup does not release it: macOS reconnects at once. Releasing it needs **Forget** in Bluetooth settings (or Bluetooth turned off). The status card shows this Mac as the holder while connected.
+
 ## Windows Decision (`flutter_blue_plus_winrt` vs. custom WinRT channel)
 
 - **`systemDevices([MIDI UUID])` result on Windows**: Returns empty (`None reported by OS`) even when `WIDI Uhost` is actively connected via Windows MIDI Services.
