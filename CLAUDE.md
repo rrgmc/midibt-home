@@ -18,6 +18,13 @@ See `docs/plan.md` for architecture, detection design, and phases.
 - macOS: `flutter build macos`
 - Windows: `flutter build windows`
 
+## CI and releases
+
+- CI and release workflows are custom (`custom: [ci, release]` in `.github/personal-rules.yml`); keep the Flutter SDK pin (`FLUTTER_VERSION`) the same in `ci.yml` and `release.yml`.
+- A new folder or platform-only path needs a line in `changes`'s `platforms`/`full-paths` in `ci.yml`.
+- Release version: set `pubspec.yaml` `version: X.Y.Z+N` to the tag's version, with `N` one more than the last release (it is Android's `versionCode`). The release fails if they differ.
+- One-time setup, secrets and the TestFlight steps: `docs/release.md`.
+
 ## Code layout
 
 - `lib/core/` — pure Dart state model and derivation logic (unit-tested).
