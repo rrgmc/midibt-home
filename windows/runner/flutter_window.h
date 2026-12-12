@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "ble_system_devices_channel.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -28,6 +29,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Passive WinRT channel for querying system-connected BLE MIDI devices.
+  std::shared_ptr<BleSystemDevicesChannel> ble_system_devices_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
