@@ -1,4 +1,4 @@
-# midibt-poc1
+# midibt-home
 
 Flutter app (Android, iOS, macOS, Windows) that shows which device currently holds a shared Bluetooth LE MIDI interface (CME WIDI Uhost / WIDI Bud Pro) and helps hand it over.
 

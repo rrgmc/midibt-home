@@ -10,7 +10,7 @@
 
 namespace {
 
-constexpr char kChannelName[] = "midibt_poc1/windows_shell";
+constexpr char kChannelName[] = "midibt_home/windows_shell";
 
 constexpr UINT kTrayIconId = 1;
 constexpr UINT kTrayCallbackMessage = WM_APP + 102;
@@ -21,7 +21,9 @@ constexpr UINT kMenuQuit = 3;
 
 constexpr wchar_t kRunKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValueName[] = L"MIDI Baton";
+constexpr wchar_t kRunValueName[] = L"MIDIBT Home";
+// The value the app used before it was renamed; removed whenever the setting changes.
+constexpr wchar_t kLegacyRunValueName[] = L"MIDI Baton";
 
 std::wstring Utf16FromUtf8(const std::string& utf8) {
   if (utf8.empty()) return std::wstring();
@@ -197,7 +199,7 @@ bool TrayShell::HandleMessage(HWND hwnd, UINT message, WPARAM wparam,
     ::ShowWindow(hwnd, SW_HIDE);
     if (!hidden_hint_shown_) {
       hidden_hint_shown_ = true;
-      ShowBalloon(L"MIDI Baton is still running",
+      ShowBalloon(L"MIDIBT Home is still running",
                   L"It keeps sharing the keyboard status from the tray. "
                   L"Right-click the icon to quit.");
     }
@@ -282,7 +284,7 @@ void TrayShell::ShowContextMenu() {
   if (menu == nullptr) return;
   ::AppendMenuW(menu, MF_STRING | MF_GRAYED, kMenuStatus, tooltip_.c_str());
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-  ::AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open MIDI Baton");
+  ::AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open MIDIBT Home");
   ::AppendMenuW(menu, MF_STRING, kMenuQuit, L"Quit");
   ::SetMenuDefaultItem(menu, kMenuOpen, FALSE);
 
@@ -318,6 +320,7 @@ bool TrayShell::SetStartAtLogin(bool enabled) {
                         nullptr) != ERROR_SUCCESS) {
     return false;
   }
+  ::RegDeleteValueW(key, kLegacyRunValueName);
   LSTATUS status;
   if (enabled) {
     const std::wstring command = L"\"" + CurrentExePath() + L"\" --tray";

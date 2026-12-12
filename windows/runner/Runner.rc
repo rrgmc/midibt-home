@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "dev.midibt" "\0"
-            VALUE "FileDescription", "MIDI Baton" "\0"
+            VALUE "CompanyName", "rrgmc" "\0"
+            VALUE "FileDescription", "MIDIBT Home" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "midibt_poc1" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 dev.midibt. All rights reserved." "\0"
-            VALUE "OriginalFilename", "midibt_poc1.exe" "\0"
-            VALUE "ProductName", "MIDI Baton" "\0"
+            VALUE "InternalName", "midibt_home" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 rrgmc. All rights reserved." "\0"
+            VALUE "OriginalFilename", "midibt_home.exe" "\0"
+            VALUE "ProductName", "MIDIBT Home" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

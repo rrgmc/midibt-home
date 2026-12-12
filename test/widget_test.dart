@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midibt_poc1/app/spike_screen.dart';
-import 'package:midibt_poc1/detect/ble_signals.dart';
-import 'package:midibt_poc1/detect/midi_signals.dart';
+import 'package:midibt_home/app/spike_screen.dart';
+import 'package:midibt_home/detect/ble_signals.dart';
+import 'package:midibt_home/detect/midi_signals.dart';
 
 class _FakeBleDetector implements BleDetector {
   _FakeBleDetector(this._current);
@@ -129,7 +129,7 @@ void main() {
       ),
     );
 
-    expect(find.text('midibt-poc1 — Phase 1 Spike'), findsOneWidget);
+    expect(find.text('MIDIBT Home — Phase 1 Spike'), findsOneWidget);
     expect(find.text('WIDI Uhost'), findsOneWidget);
     expect(find.text('WIDI Uhost  (-52 dBm)'), findsOneWidget);
 

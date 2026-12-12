@@ -10,7 +10,7 @@ class WindowsBleSystemDevices {
   const WindowsBleSystemDevices._();
 
   static const MethodChannel channel = MethodChannel(
-    'midibt_poc1/windows_ble_system_devices',
+    'midibt_home/windows_ble_system_devices',
   );
 
   static Future<List<BleSystemDevice>> getConnectedDevices({

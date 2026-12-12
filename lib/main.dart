@@ -81,7 +81,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'MIDI Baton',
+      title: 'MIDIBT Home',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,

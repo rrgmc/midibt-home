@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 /// (`Settings.Global.DEVICE_NAME`, falling back to `Build.MODEL`).
 class AndroidDeviceInfo {
   static const MethodChannel _channel = MethodChannel(
-    'midibt_poc1/android_device_info',
+    'midibt_home/android_device_info',
   );
 
   /// Returns the Android device name, or `null` on non-Android platforms or if

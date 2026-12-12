@@ -3,17 +3,17 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:midibt_poc1/app/host_shell.dart';
-import 'package:midibt_poc1/app/settings_store.dart';
-import 'package:midibt_poc1/app/status_controller.dart';
-import 'package:midibt_poc1/app/status_screen.dart';
-import 'package:midibt_poc1/core/app_settings.dart';
-import 'package:midibt_poc1/core/handover.dart';
-import 'package:midibt_poc1/detect/fake_detectors.dart';
-import 'package:midibt_poc1/sync/discovery.dart';
-import 'package:midibt_poc1/sync/host_client.dart';
-import 'package:midibt_poc1/sync/protocol.dart';
-import 'package:midibt_poc1/sync/sync_coordinator.dart';
+import 'package:midibt_home/app/host_shell.dart';
+import 'package:midibt_home/app/settings_store.dart';
+import 'package:midibt_home/app/status_controller.dart';
+import 'package:midibt_home/app/status_screen.dart';
+import 'package:midibt_home/core/app_settings.dart';
+import 'package:midibt_home/core/handover.dart';
+import 'package:midibt_home/detect/fake_detectors.dart';
+import 'package:midibt_home/sync/discovery.dart';
+import 'package:midibt_home/sync/host_client.dart';
+import 'package:midibt_home/sync/protocol.dart';
+import 'package:midibt_home/sync/sync_coordinator.dart';
 
 Future<void> _waitUntil(
   bool Function() condition, {

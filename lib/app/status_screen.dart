@@ -204,7 +204,7 @@ class _StatusScreenState extends State<StatusScreen>
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('MIDI Baton'),
+            const Text('MIDIBT Home'),
             if (isFake) ...[
               const SizedBox(width: 8),
               Chip(

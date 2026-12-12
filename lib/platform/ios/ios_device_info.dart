@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 /// "iPhone") when `Platform.localHostname` returns `"localhost"`.
 class IosDeviceInfo {
   static const MethodChannel _channel = MethodChannel(
-    'midibt_poc1/ios_device_info',
+    'midibt_home/ios_device_info',
   );
 
   static Future<String?> getDeviceName() async {

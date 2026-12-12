@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midibt_poc1/core/status_derivation.dart';
-import 'package:midibt_poc1/core/status_model.dart';
-import 'package:midibt_poc1/detect/ble_signals.dart';
-import 'package:midibt_poc1/detect/midi_signals.dart';
+import 'package:midibt_home/core/status_derivation.dart';
+import 'package:midibt_home/core/status_model.dart';
+import 'package:midibt_home/detect/ble_signals.dart';
+import 'package:midibt_home/detect/midi_signals.dart';
 
 class _Case {
   const _Case({

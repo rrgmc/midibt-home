@@ -133,7 +133,7 @@ jobs:
     timeout-minutes: 60
     environment: release
     env:
-      APP: build/macos/Build/Products/Release/midibt_poc1.app
+      APP: build/macos/Build/Products/Release/midibt_home.app
       DMG: dist/${{ github.event.repository.name }}-v${{ needs.check.outputs.version }}-macos-universal.dmg
     steps:
       - uses: actions/checkout@v7
@@ -204,9 +204,9 @@ jobs:
           set -euo pipefail
           stage="$RUNNER_TEMP/dmg"
           mkdir -p "$stage" dist
-          ditto "$APP" "$stage/MIDI Baton.app"
+          ditto "$APP" "$stage/MIDIBT Home.app"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname "MIDI Baton" -srcfolder "$stage" -ov -format UDZO "$DMG"
+          hdiutil create -volname "MIDIBT Home" -srcfolder "$stage" -ov -format UDZO "$DMG"
 
       - name: Sign, notarize and staple the disk image
         env:
@@ -255,4 +255,4 @@ jobs:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
       prerelease: ${{ needs.check.outputs.prerelease }}
-      title: MIDI Baton ${{ needs.check.outputs.version }}
+      title: MIDIBT Home ${{ needs.check.outputs.version }}

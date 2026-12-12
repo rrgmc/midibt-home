@@ -15,7 +15,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
     let deviceInfoChannel = FlutterMethodChannel(
-      name: "midibt_poc1/ios_device_info",
+      name: "midibt_home/ios_device_info",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
     deviceInfoChannel.setMethodCallHandler { call, result in

@@ -10,9 +10,9 @@ A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, published as a prerelease) starts `.github/wor
 
 | File | What it is |
 |---|---|
-| `midibt-poc1-vX.Y.Z-android.apk` | Android, signed with the release key (updates the installed app) |
-| `midibt-poc1-vX.Y.Z-windows-x64.zip` | Windows: unzip anywhere, run `midibt_poc1.exe` |
-| `midibt-poc1-vX.Y.Z-macos-universal.dmg` | macOS: signed with Developer ID and notarized; drag the app to Applications |
+| `midibt-home-vX.Y.Z-android.apk` | Android, signed with the release key (updates the installed app) |
+| `midibt-home-vX.Y.Z-windows-x64.zip` | Windows: unzip anywhere, run `midibt_home.exe` |
+| `midibt-home-vX.Y.Z-macos-universal.dmg` | macOS: signed with Developer ID and notarized; drag the app to Applications |
 | `SHA256SUMS.txt` | checksums of the files above |
 
 iOS is not built by the release: it goes to TestFlight by hand (below).
@@ -81,7 +81,7 @@ requires pull requests and the `CI result` check. Run it after the first CI run 
 
 Needs a Mac with Xcode, and a paid Apple Developer account.
 
-1. In App Store Connect, create the app with the bundle ID `dev.midibt.midibtPoc1` (register the ID
+1. In App Store Connect, create the app with the bundle ID `dev.rrgmc.midibt.home` (register the ID
    under Certificates, Identifiers & Profiles first if Xcode does not offer it).
 2. Put `DEVELOPMENT_TEAM = <team id>` in `local/Signing.xcconfig` (gitignored; both iOS xcconfigs
    include it), so the team ID never lands in a tracked file.
