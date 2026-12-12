@@ -144,7 +144,9 @@ This is best effort, because no app can drop a Bluetooth link that the OS or ano
 
 ### CI and releases (at `/personal-rules:establish`)
 
-- Probably `custom: [ci, release]`: the generic templates do not build Flutter for four platforms.
+- Built in phase 5 as `custom: [ci, release]` (`.github/workflows/ci.yml`, `release.yml`); the
+  generic templates do not build Flutter for four platforms. Setup, secrets and the TestFlight
+  steps: `docs/release.md`.
 - Tiered CI: pull requests run one Linux job (`flutter analyze`, `flutter test`, Android APK build).
   macOS runner for `ios/**`, `macos/**`, `lib/platform/{ios,macos}/**`; Windows runner for
   `windows/**`, `lib/platform/windows/**`. Everything runs on master, before releases and on
