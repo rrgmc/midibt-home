@@ -1,30 +1,142 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:async';
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midibt_poc1/app/spike_screen.dart';
+import 'package:midibt_poc1/detect/ble_signals.dart';
+import 'package:midibt_poc1/detect/midi_signals.dart';
 
-import 'package:midibt_poc1/main.dart';
+class _FakeBleDetector implements BleDetector {
+  _FakeBleDetector(this._current);
+
+  BleSnapshot _current;
+  final _controller = StreamController<BleSnapshot>.broadcast();
+
+  @override
+  BleSnapshot get current => _current;
+
+  @override
+  Stream<BleSnapshot> get snapshots => _controller.stream;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> refreshSystemDevices() async {}
+
+  @override
+  Future<void> startPassiveScan({
+    bool filterByMidiService = true,
+    Duration duration = const Duration(seconds: 4),
+  }) async {}
+
+  @override
+  Future<void> stopScan() async {}
+
+  @override
+  void clearAdverts() {
+    _current = _current.copyWith(adverts: const []);
+    _controller.add(_current);
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _controller.close();
+  }
+}
+
+class _FakeMidiDetector implements MidiDetector {
+  _FakeMidiDetector(this._current);
+
+  MidiSnapshot _current;
+  final _controller = StreamController<MidiSnapshot>.broadcast();
+
+  @override
+  MidiSnapshot get current => _current;
+
+  @override
+  Stream<MidiSnapshot> get snapshots => _controller.stream;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> refreshDevices() async {}
+
+  @override
+  Future<void> setBudProListening(bool enabled) async {
+    _current = _current.copyWith(listeningToBudPro: enabled);
+    _controller.add(_current);
+  }
+
+  @override
+  void clearEvents() {
+    _current = _current.copyWith(totalMessagesReceived: 0, recentEvents: const []);
+    _controller.add(_current);
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _controller.close();
+  }
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('SpikeScreen renders BLE and MIDI signals', (tester) async {
+    final now = DateTime(2026, 12, 12, 10, 0, 0);
+    final ble = _FakeBleDetector(
+      BleSnapshot(
+        adapterState: 'on',
+        systemMidiDevices: const [
+          BleSystemDevice(
+            remoteId: 'AA:BB:CC:DD:EE:FF',
+            name: 'WIDI Uhost',
+            platformName: 'WIDI Uhost',
+          ),
+        ],
+        adverts: [
+          BleAdvert(
+            remoteId: '11:22:33:44:55:66',
+            advName: 'WIDI Uhost',
+            platformName: '',
+            rssi: -52,
+            serviceUuids: const [kBleMidiServiceUuid],
+            lastSeen: now,
+          ),
+        ],
+        systemDevicesCheckedAt: now,
+      ),
+    );
+    final midi = _FakeMidiDetector(
+      MidiSnapshot(
+        devices: const [
+          MidiDeviceInfo(
+            id: 'usb-1',
+            name: 'WIDI Bud Pro',
+            type: 'native',
+            connected: false,
+            inputPortCount: 1,
+            outputPortCount: 1,
+          ),
+        ],
+        checkedAt: now,
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SpikeScreen(bleDetector: ble, midiDetector: midi),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('midibt-poc1 — Phase 1 Spike'), findsOneWidget);
+    expect(find.text('WIDI Uhost'), findsOneWidget);
+    expect(find.text('WIDI Uhost  (-52 dBm)'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('WIDI Bud Pro  [Bud Pro match]'),
+      200,
+    );
+    expect(find.text('WIDI Bud Pro  [Bud Pro match]'), findsOneWidget);
   });
 }
