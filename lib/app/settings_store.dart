@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_settings.dart';
 import '../detect/ble_signals.dart';
+import '../platform/android/android_device_info.dart';
 import '../sync/protocol.dart';
 
 /// Persistence interface for [AppSettings].
@@ -54,14 +55,26 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const _kSyncPort = 'midibt.sync_port';
   static const _kManualHostAddress = 'midibt.manual_host_address';
 
-  String _defaultDeviceName() {
+  static bool _isGenericLocalhost(String? value) {
+    if (value == null) return true;
+    final lower = value.trim().toLowerCase();
+    return lower.isEmpty ||
+        lower == 'localhost' ||
+        lower == 'localhost.localdomain';
+  }
+
+  Future<String> _defaultDeviceName() async {
     if (kIsWeb) return 'Web browser';
+    if (Platform.isAndroid) {
+      final androidName = await AndroidDeviceInfo.getDeviceName();
+      if (!_isGenericLocalhost(androidName)) return androidName!;
+    }
     try {
-      final host = Platform.localHostname.trim();
-      final lower = host.toLowerCase();
-      if (host.isNotEmpty &&
-          lower != 'localhost' &&
-          lower != 'localhost.localdomain') {
+      var host = Platform.localHostname.trim();
+      if (host.toLowerCase().endsWith('.local')) {
+        host = host.substring(0, host.length - '.local'.length).trim();
+      }
+      if (!_isGenericLocalhost(host)) {
         return host;
       }
     } catch (_) {}
@@ -96,11 +109,13 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     final syncPort = prefs.getInt(_kSyncPort);
     final manualHost = prefs.getString(_kManualHostAddress);
 
+    final resolvedName = !_isGenericLocalhost(storedName)
+        ? storedName!.trim()
+        : await _defaultDeviceName();
+
     return AppSettings(
       deviceId: deviceId,
-      deviceName: (storedName != null && storedName.trim().isNotEmpty)
-          ? storedName
-          : _defaultDeviceName(),
+      deviceName: resolvedName,
       uhostNameMatch: (storedMatch != null && storedMatch.trim().isNotEmpty)
           ? storedMatch
           : kDefaultUhostName,
