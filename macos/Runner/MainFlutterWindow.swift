@@ -26,8 +26,9 @@ class MainFlutterWindow: NSWindow {
 ///
 /// - Connect shows the Bluetooth window of Audio MIDI Setup
 ///   (`CABTLEMIDIWindowController`): the user clicks Connect next to the Uhost.
-/// - Release asks Core MIDI to drop the link (`MIDIBluetoothDriverDisconnect`).
-///   macOS may reconnect on its own; see docs/test-matrix.md.
+/// - No Release: the Uhost pairs on Connect, and macOS reconnects a paired Uhost
+///   within seconds, even after `MIDIBluetoothDriverDisconnect` or Disconnect in
+///   System Settings (macOS 27.2). Only Forget in Bluetooth settings frees it.
 /// - Bluetooth settings and Audio MIDI Setup open the OS screens.
 final class ConnectionChannel {
   private let channel: FlutterMethodChannel
@@ -41,18 +42,16 @@ final class ConnectionChannel {
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    let args = call.arguments as? [String: Any]
     switch call.method {
     case "getCapabilities":
-      var actions = ["connect", "openBluetoothSettings", "openMidiSetup"]
-      if #available(macOS 13.0, *) { actions.append("release") }
-      result(["actions": actions, "needTarget": ["release"]])
+      result([
+        "actions": ["connect", "openBluetoothSettings", "openMidiSetup"],
+        "needTarget": [String](),
+      ])
     case "connect":
       result(showBluetoothWindow())
     case "cancelConnect":
       result(["ok": true])
-    case "release":
-      result(release(remoteId: args?["remoteId"] as? String))
     case "openBluetoothSettings":
       result(openBluetoothSettings())
     case "openMidiSetup":
@@ -69,20 +68,6 @@ final class ConnectionChannel {
     controller.window?.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
     return ["ok": true, "message": "Click Connect next to the WIDI Uhost."]
-  }
-
-  private func release(remoteId: String?) -> [String: Any] {
-    guard #available(macOS 13.0, *) else {
-      return ["ok": false, "message": "Needs macOS 13 or later."]
-    }
-    guard let remoteId, !remoteId.isEmpty else {
-      return ["ok": false, "message": "The WIDI Uhost's identifier is not known yet."]
-    }
-    let status = MIDIBluetoothDriverDisconnect(remoteId as CFString)
-    if status == noErr {
-      return ["ok": true]
-    }
-    return ["ok": false, "message": "Core MIDI did not release it (error \(status))."]
   }
 
   private func openBluetoothSettings() -> [String: Any] {
