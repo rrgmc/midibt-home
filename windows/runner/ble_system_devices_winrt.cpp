@@ -23,6 +23,7 @@ using winrt::Windows::Foundation::IInspectable;
 using winrt::Windows::Foundation::IPropertyValue;
 
 constexpr wchar_t kPropContainerId[] = L"System.Devices.ContainerId";
+constexpr wchar_t kPropAepContainerId[] = L"System.Devices.Aep.ContainerId";
 constexpr wchar_t kPropDeviceAddress[] = L"System.Devices.Aep.DeviceAddress";
 constexpr wchar_t kGattServiceInterfaceClassGuid[] =
     L"{6E3BB679-4372-40C8-9EAA-4509DF260CD8}";
@@ -88,9 +89,10 @@ bool IsValidUuidString(const std::string& s) {
   return true;
 }
 
-std::string ExtractContainerId(const DeviceInformation& info) {
+std::string ExtractGuidProperty(const DeviceInformation& info,
+                                const wchar_t* prop_name) {
   auto props = info.Properties();
-  IInspectable val = props.TryLookup(kPropContainerId);
+  IInspectable val = props.TryLookup(prop_name);
   if (!val) return {};
   if (auto pv = val.try_as<IPropertyValue>()) {
     try {
@@ -100,6 +102,14 @@ std::string ExtractContainerId(const DeviceInformation& info) {
     }
   }
   return {};
+}
+
+std::string ExtractContainerId(const DeviceInformation& info) {
+  // DeviceInterface entries populate System.Devices.ContainerId, whereas
+  // AssociationEndpoint (AEP) entries populate System.Devices.Aep.ContainerId.
+  std::string cid = ExtractGuidProperty(info, kPropContainerId);
+  if (!cid.empty()) return cid;
+  return ExtractGuidProperty(info, kPropAepContainerId);
 }
 
 std::string ExtractDeviceAddress(const DeviceInformation& info) {
@@ -145,6 +155,7 @@ BleSystemDevicesQueryResult QueryConnectedBleDevicesByServiceUuids(
     const auto additional_props =
         winrt::single_threaded_vector<winrt::hstring>({
             kPropContainerId,
+            kPropAepContainerId,
             kPropDeviceAddress,
         });
 
