@@ -14,6 +14,7 @@ See `docs/plan.md` for architecture, detection design, and phases.
 - Unit tests: `flutter test`
 - Android APK: `flutter build apk`
 - iOS (no codesign): `flutter build ios --no-codesign`
+- iOS device builds: put `DEVELOPMENT_TEAM = <team id>` in `local/Signing.xcconfig` (gitignored)
 - macOS: `flutter build macos`
 - Windows: `flutter build windows`
 
