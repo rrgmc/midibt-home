@@ -3,7 +3,9 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb;
 
+import '../connect/connection_manager.dart';
 import '../core/app_settings.dart';
+import '../core/connection_actions.dart';
 import '../core/handover.dart';
 import '../core/status_derivation.dart';
 import '../core/status_model.dart';
@@ -22,12 +24,14 @@ class StatusController extends ChangeNotifier {
     required this.settingsStore,
     this.syncCoordinator,
     HostShell? hostShell,
+    ConnectionManager? connectionManager,
     this.appVersion = '1.0.0',
     bool? ignoreAdapterOff,
     DateTime Function()? clock,
     this.enablePeriodicTimers = true,
   }) : _ignoreAdapterOff = ignoreAdapterOff ?? (!kIsWeb && Platform.isWindows),
        hostShell = hostShell ?? NoopHostShell(),
+       connectionManager = connectionManager ?? const NoopConnectionManager(),
        _clock = clock ?? DateTime.now {
     _ble = bleDetector.current;
     _midi = midiDetector.current;
@@ -40,6 +44,10 @@ class StatusController extends ChangeNotifier {
   final SettingsStore settingsStore;
   final SyncCoordinator? syncCoordinator;
   final HostShell hostShell;
+
+  /// Changes this device's link to the Uhost; used only from a user's tap
+  /// ([runConnectionAction]), never from detection or a LAN message.
+  final ConnectionManager connectionManager;
   final String appVersion;
   final bool _ignoreAdapterOff;
   final DateTime Function() _clock;
@@ -64,6 +72,7 @@ class StatusController extends ChangeNotifier {
   bool _started = false;
   bool _disposed = false;
   bool _inForeground = true;
+  ConnectionAction? _runningAction;
 
   AppSettings get settings => _settings;
   BleSnapshot get ble => _ble;
@@ -150,6 +159,97 @@ class StatusController extends ChangeNotifier {
     if (_outgoingRequest == null) return;
     _outgoingRequest = null;
     notifyListeners();
+  }
+
+  /// The connection action running now, if any (its button shows progress
+  /// and the others are disabled).
+  ConnectionAction? get runningConnectionAction => _runningAction;
+
+  String? get _uhostRemoteId {
+    final matched = _localStatus.matchedUhostRemoteId;
+    if (matched != null && matched.isNotEmpty) return matched;
+    final remembered = _settings.rememberedUhostRemoteId;
+    if (remembered != null && remembered.isNotEmpty) return remembered;
+    return null;
+  }
+
+  ConnectionTarget get _connectionTarget =>
+      ConnectionTarget(remoteId: _uhostRemoteId, name: _settings.uhostNameMatch);
+
+  /// The connection buttons to show now, in display order.
+  List<ConnectionAction> get connectionActions => availableConnectionActions(
+    support: connectionManager.support,
+    localKind: _localStatus.kind,
+    displayKind: _status.kind,
+    hasTarget: _uhostRemoteId != null,
+  );
+
+  /// Runs [action]. Call only from a user's tap on this device.
+  ///
+  /// Refuses an action that is not available in the current status (Connect
+  /// while the Uhost is not free, for example), and a second action while one
+  /// runs. Connect is cancelled after [kConnectTimeout].
+  Future<ConnectionResult> runConnectionAction(ConnectionAction action) async {
+    if (_disposed) return const ConnectionResult.failed('Closed.');
+    if (_runningAction != null) {
+      return const ConnectionResult.failed('Another action is running.');
+    }
+    if (!connectionActions.contains(action)) {
+      return const ConnectionResult.failed('Not available right now.');
+    }
+
+    _runningAction = action;
+    notifyListeners();
+    final target = _connectionTarget;
+    ConnectionResult result;
+    try {
+      result = await _runOnManager(action, target);
+    } catch (e) {
+      result = ConnectionResult.failed('$e');
+    }
+    if (_disposed) return result;
+
+    _runningAction = null;
+    await connectionManager.refresh();
+    if (_disposed) return result;
+    notifyListeners();
+    if (action != ConnectionAction.openBluetoothSettings &&
+        action != ConnectionAction.openMidiSetup) {
+      unawaited(scanNow());
+    }
+    return result;
+  }
+
+  Future<ConnectionResult> _runOnManager(
+    ConnectionAction action,
+    ConnectionTarget target,
+  ) {
+    switch (action) {
+      case ConnectionAction.connect:
+        // The native side cancels at [kConnectTimeout] too; this catches a
+        // platform that never answers.
+        return connectionManager
+            .connect(target, timeout: kConnectTimeout)
+            .timeout(
+              kConnectTimeout + const Duration(seconds: 5),
+              onTimeout: () async {
+                await connectionManager.cancelConnect();
+                return const ConnectionResult.failed(
+                  'The WIDI Uhost did not answer in time. Is it still free?',
+                );
+              },
+            );
+      case ConnectionAction.release:
+        return connectionManager.release(target);
+      case ConnectionAction.pair:
+        return connectionManager.pair(target);
+      case ConnectionAction.forget:
+        return connectionManager.forget(target);
+      case ConnectionAction.openBluetoothSettings:
+        return connectionManager.openBluetoothSettings();
+      case ConnectionAction.openMidiSetup:
+        return connectionManager.openMidiSetup();
+    }
   }
 
   void _onKeyboardRequest(RequestKeyboardMessage message) {
@@ -240,6 +340,9 @@ class StatusController extends ChangeNotifier {
     _settings = await settingsStore.load();
     if (_disposed) return;
 
+    await connectionManager.refresh();
+    if (_disposed) return;
+
     syncCoordinator?.addListener(_onSyncChanged);
     _requestSub = syncCoordinator?.keyboardRequests.listen(_onKeyboardRequest);
     await _applyShellSettings();
@@ -299,6 +402,7 @@ class StatusController extends ChangeNotifier {
     if (_disposed || _inForeground == inForeground) return;
     _inForeground = inForeground;
     if (inForeground) {
+      unawaited(connectionManager.refresh().then((_) => _recompute()));
       unawaited(scanNow());
       _startForegroundTimers();
     } else {
@@ -433,6 +537,10 @@ class StatusController extends ChangeNotifier {
     unawaited(_outcomeController.close());
     unawaited(bleDetector.dispose());
     unawaited(midiDetector.dispose());
+    if (_runningAction == ConnectionAction.connect) {
+      unawaited(connectionManager.cancelConnect());
+    }
+    unawaited(connectionManager.dispose());
     syncCoordinator?.dispose();
     super.dispose();
   }

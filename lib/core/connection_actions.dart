@@ -1,0 +1,107 @@
+import 'status_model.dart';
+
+/// How long a Connect attempt may run before it is cancelled. Apple's
+/// `connect` never times out, and a pending connect would grab the Uhost
+/// later from the device the user meant to give it to.
+const Duration kConnectTimeout = Duration(seconds: 15);
+
+/// Something the user can tap to change this device's Bluetooth link to the
+/// Uhost. Every action runs only from a tap on this device (see the connection
+/// rule in `docs/plan.md`).
+enum ConnectionAction {
+  /// Open this device's link to a free Uhost and hand it to the OS MIDI stack.
+  connect,
+
+  /// Drop this device's link to the Uhost.
+  release,
+
+  /// Add the Uhost to this device's paired devices.
+  pair,
+
+  /// Remove the Uhost from this device's paired devices (also drops the link).
+  forget,
+
+  /// Open the OS screen where the user can disconnect or forget the Uhost.
+  openBluetoothSettings,
+
+  /// Open the OS MIDI setup (Audio MIDI Setup on macOS).
+  openMidiSetup,
+}
+
+/// What a platform can do right now, as its connection manager reports it.
+class ConnectionSupport {
+  const ConnectionSupport({
+    this.actions = const {},
+    this.needTarget = const {},
+  });
+
+  /// No action at all (tests, unsupported platforms).
+  static const ConnectionSupport none = ConnectionSupport();
+
+  /// Actions the OS allows on this device now.
+  final Set<ConnectionAction> actions;
+
+  /// Actions that need the Uhost's remote ID (seen in an advert or in the
+  /// system devices), not only a picker shown by the OS.
+  final Set<ConnectionAction> needTarget;
+
+  bool supports(ConnectionAction action) => actions.contains(action);
+}
+
+/// The actions to show for the current status, in display order.
+///
+/// [localKind] is this device's own status; [displayKind] also uses the
+/// host's shared snapshot (another device may have seen the Uhost free).
+/// [hasTarget] says whether the Uhost's remote ID is known.
+List<ConnectionAction> availableConnectionActions({
+  required ConnectionSupport support,
+  required LocalStatusKind localKind,
+  required LocalStatusKind displayKind,
+  required bool hasTarget,
+}) {
+  bool can(ConnectionAction action) =>
+      support.supports(action) &&
+      (hasTarget || !support.needTarget.contains(action));
+
+  final heldHereBle = localKind == LocalStatusKind.heldByThisDeviceBle;
+  final heldHereBudPro = localKind == LocalStatusKind.heldByThisDeviceBudPro;
+  final free = displayKind == LocalStatusKind.free && !heldHereBle;
+
+  return [
+    // Connect only while the Uhost advertises: it accepts one host at a time.
+    if (free && can(ConnectionAction.connect)) ConnectionAction.connect,
+    if (heldHereBle && can(ConnectionAction.release)) ConnectionAction.release,
+    // Pairing needs the Uhost advertising, like Connect.
+    if (free && can(ConnectionAction.pair)) ConnectionAction.pair,
+    if (!heldHereBudPro &&
+        localKind != LocalStatusKind.unknown &&
+        can(ConnectionAction.forget))
+      ConnectionAction.forget,
+    if (can(ConnectionAction.openBluetoothSettings))
+      ConnectionAction.openBluetoothSettings,
+    if (can(ConnectionAction.openMidiSetup)) ConnectionAction.openMidiSetup,
+  ];
+}
+
+/// Button label for [action].
+String connectionActionLabel(ConnectionAction action) {
+  switch (action) {
+    case ConnectionAction.connect:
+      return 'Connect';
+    case ConnectionAction.release:
+      return 'Release';
+    case ConnectionAction.pair:
+      return 'Pair';
+    case ConnectionAction.forget:
+      return 'Forget';
+    case ConnectionAction.openBluetoothSettings:
+      return 'Bluetooth settings';
+    case ConnectionAction.openMidiSetup:
+      return 'Audio MIDI Setup';
+  }
+}
+
+/// Whether [action] changes the link itself (shown as a main button) rather
+/// than pairing or opening an OS screen (shown as a secondary button).
+bool isPrimaryConnectionAction(ConnectionAction action) =>
+    action == ConnectionAction.connect || action == ConnectionAction.release;
