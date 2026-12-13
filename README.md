@@ -39,6 +39,8 @@ holds it, so "why can't I connect?" usually means a walk around the house.
   | iOS / iPadOS | through the system picker | no: forget it in Settings | no |
   | macOS | through Audio MIDI Setup | no: forget it in System Settings | no |
 
+- **Which devices it watches**: matched by name (default *WIDI Uhost* and *WIDI Bud Pro*), set in
+  Settings or picked from the Bluetooth MIDI devices and USB MIDI devices this device sees.
 - **Windows**: tray icon, close to tray, notifications and start at sign-in.
 
 ### It never steals the interface
