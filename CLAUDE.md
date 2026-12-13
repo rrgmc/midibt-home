@@ -8,6 +8,7 @@ See `docs/plan.md` for architecture, detection design, and phases.
 
 - **Detectors (`lib/detect/`) never open a Bluetooth connection.** They only scan passively and query OS system-connected devices or USB MIDI endpoints; connecting would steal the interface from the user's active device.
 - **Connect, Release, Pair and Forget run only from a user's tap on this device**: never on startup, in the background, or from a LAN message. Connect only while the Uhost advertises, and cancel every attempt after a timeout (Apple's `connect` never times out). See `docs/plan.md`, "Managing the connection".
+- **One opt-in exception**: with `AppSettings.releaseOnTake` on, a take request from the LAN runs Release (only Release) on the holder. Never widen it to another action or make it the default.
 
 ## Commands
 

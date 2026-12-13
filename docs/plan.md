@@ -32,9 +32,12 @@ device that holds it, or hold the Uhost button for 3 s (Force Peripheral drops a
 device.** Detection stays passive: detectors only scan and ask the OS which devices are already
 connected, and never connect. The connection actions (Connect, Release, Pair, Forget; see Managing
 the connection) run only from a tap on this device: never on startup, never in the background,
-never because of a LAN message. Connect runs only while the Uhost is advertising (free), and every
-connect attempt is cancelled after a timeout, so the app never leaves a pending connect that would
-grab the Uhost later from the device the user meant to give it to.
+never because of a LAN message. The one exception is opt-in: with "Let other devices take the
+keyboard" turned on in this device's settings, a take request from another device runs Release
+(never Connect, Pair or Forget) without a tap; see Handing over. Connect runs only while the Uhost
+is advertising (free), and every connect attempt is cancelled after a timeout, so the app never
+leaves a pending connect that would grab the Uhost later from the device the user meant to give it
+to.
 
 Until v0.1.1 the rule was stricter (the app never connected at all); it was relaxed so the app can
 do the handover itself instead of only explaining it.
@@ -86,10 +89,11 @@ is in the foreground. Nothing runs in the background in the POC.
   `HttpServer` on the host and `web_socket_channel` on clients.
 - **Messages** (JSON, `v: 1`):
   - `hello` {deviceId, name, platform, appVersion}: client → host, on connect;
-  - `status` {deviceId, link: none|ble|budpro, budproActive, uhostAdvertSeenAt, btState, at}:
-    client → host, on every change and with each heartbeat;
-  - `snapshot` {devices[], holder, derivedState, at}: host → all clients, on every change;
-  - `request_keyboard` {fromDeviceId}: client → host → current holder;
+  - `status` {deviceId, link: none|ble|budpro, budproActive, uhostAdvertSeenAt, btState, at,
+    releaseOnTake?}: client → host, on every change and with each heartbeat;
+  - `snapshot` {devices[], holder, derivedState, at}: host → all clients, on every change (each
+    device carries `releaseOnTake`);
+  - `request_keyboard` {fromDeviceId, take?}: client → host → current holder;
   - `ping`/`pong`: heartbeat every 5 s. After 15 s without one the device is shown as stale
     ("last seen hh:mm").
 - **Merging on the host**: holder = the device reporting `ble` or `budpro`. If none: "free" if any
@@ -144,6 +148,15 @@ on the old WinRT stack (without Windows MIDI Services), and the Apple direct pat
 The handover then reads: the requester taps "Request keyboard"; the holder taps **Release**; the
 requester sees the Uhost advertising and taps **Connect** (not automatic: the user may have
 changed their mind, and another device may be quicker).
+
+**Take keyboard** skips the holder's tap. A holder whose user turned on "Let other devices take the
+keyboard" (off by default) reports `releaseOnTake: true` in its status while it can release now
+(held here over Bluetooth and Release available: Windows with Windows MIDI Services, Android for a
+link this app opened). The requester then shows "Take keyboard from \<holder\>" next to "Request
+keyboard"; it sends `request_keyboard` with `take: true`, and the holder runs Release at once and
+says "\<device\> took the keyboard". A holder that does not allow it, cannot release, or runs an
+older app treats it as an ordinary request; if Release fails, it shows the request card with the
+error. The requester still taps Connect itself.
 
 **Connect** opens this device's link to a free Uhost and hands it to the OS MIDI stack, so every
 music app sees it.
