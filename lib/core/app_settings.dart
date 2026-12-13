@@ -1,4 +1,5 @@
 import '../detect/ble_signals.dart';
+import '../detect/midi_signals.dart';
 import '../sync/protocol.dart';
 
 /// User-configurable local and LAN sync settings.
@@ -7,6 +8,7 @@ class AppSettings {
     this.deviceId = '',
     this.deviceName = 'This device',
     this.uhostNameMatch = kDefaultUhostName,
+    this.budProNameMatch = kDefaultBudProName,
     this.rememberedUhostRemoteId,
     this.listenToBudPro = true,
     this.syncEnabled = true,
@@ -20,6 +22,10 @@ class AppSettings {
   final String deviceId;
   final String deviceName;
   final String uhostNameMatch;
+
+  /// Case-insensitive substring that picks the USB MIDI dongle linked to the
+  /// interface (default: WIDI Bud Pro).
+  final String budProNameMatch;
   final String? rememberedUhostRemoteId;
   final bool listenToBudPro;
   final bool syncEnabled;
@@ -41,6 +47,7 @@ class AppSettings {
     String? deviceId,
     String? deviceName,
     String? uhostNameMatch,
+    String? budProNameMatch,
     String? rememberedUhostRemoteId,
     bool clearRememberedUhostRemoteId = false,
     bool? listenToBudPro,
@@ -56,6 +63,7 @@ class AppSettings {
       deviceId: deviceId ?? this.deviceId,
       deviceName: deviceName ?? this.deviceName,
       uhostNameMatch: uhostNameMatch ?? this.uhostNameMatch,
+      budProNameMatch: budProNameMatch ?? this.budProNameMatch,
       rememberedUhostRemoteId: clearRememberedUhostRemoteId
           ? null
           : (rememberedUhostRemoteId ?? this.rememberedUhostRemoteId),
@@ -78,6 +86,7 @@ class AppSettings {
         other.deviceId == deviceId &&
         other.deviceName == deviceName &&
         other.uhostNameMatch == uhostNameMatch &&
+        other.budProNameMatch == budProNameMatch &&
         other.rememberedUhostRemoteId == rememberedUhostRemoteId &&
         other.listenToBudPro == listenToBudPro &&
         other.syncEnabled == syncEnabled &&
@@ -93,6 +102,7 @@ class AppSettings {
     deviceId,
     deviceName,
     uhostNameMatch,
+    budProNameMatch,
     rememberedUhostRemoteId,
     listenToBudPro,
     syncEnabled,

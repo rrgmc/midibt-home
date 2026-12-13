@@ -14,6 +14,7 @@ class _Case {
     this.expectedBudProStatus,
     this.expectedMatchedRemoteId,
     this.uhostNameMatch = kDefaultUhostName,
+    this.budProNameMatch = kDefaultBudProName,
     this.rememberedUhostRemoteId,
     this.ignoreAdapterOff = false,
   });
@@ -26,6 +27,7 @@ class _Case {
   final BudProLinkStatus? expectedBudProStatus;
   final String? expectedMatchedRemoteId;
   final String uhostNameMatch;
+  final String budProNameMatch;
   final String? rememberedUhostRemoteId;
   final bool ignoreAdapterOff;
 }
@@ -63,10 +65,13 @@ void main() {
     );
   }
 
-  BleAdvert budProAdvert({Duration age = const Duration(seconds: 2)}) {
+  BleAdvert budProAdvert({
+    Duration age = const Duration(seconds: 2),
+    String advName = 'WIDI Bud Pro',
+  }) {
     return BleAdvert(
       remoteId: 'BB:BB:BB:BB:BB:BB',
-      advName: 'WIDI Bud Pro',
+      advName: advName,
       platformName: '',
       rssi: -45,
       serviceUuids: const [kBleMidiServiceUuid],
@@ -83,7 +88,52 @@ void main() {
     outputPortCount: 1,
   );
 
+  const otherDongle = MidiDeviceInfo(
+    id: 'usb-other',
+    name: 'Acme BLE Dongle',
+    type: 'native',
+    connected: false,
+    inputPortCount: 1,
+    outputPortCount: 1,
+  );
+
   final cases = <_Case>[
+    _Case(
+      name: 'Custom budProNameMatch: a renamed dongle plugged in -> heldByThisDeviceBudPro',
+      ble: BleSnapshot(adapterState: 'on', systemDevicesCheckedAt: now),
+      midi: const MidiSnapshot(devices: [otherDongle]),
+      budProNameMatch: 'acme ble',
+      expectedKind: LocalStatusKind.heldByThisDeviceBudPro,
+      expectedSeverity: StatusSeverity.green,
+      expectedBudProStatus: BudProLinkStatus.pluggedInIdle,
+    ),
+    _Case(
+      name: 'Custom budProNameMatch: a WIDI Bud Pro no longer counts',
+      ble: BleSnapshot(
+        adapterState: 'on',
+        adverts: [uhostAdvert()],
+        systemDevicesCheckedAt: now,
+      ),
+      midi: const MidiSnapshot(devices: [budProMidiDevice]),
+      budProNameMatch: 'acme ble',
+      expectedKind: LocalStatusKind.free,
+      expectedSeverity: StatusSeverity.grey,
+      expectedBudProStatus: BudProLinkStatus.absent,
+    ),
+    _Case(
+      name: 'Custom budProNameMatch: the renamed dongle advert never counts as a free Uhost',
+      ble: BleSnapshot(
+        adapterState: 'on',
+        adverts: [budProAdvert(advName: 'Acme BLE Dongle')],
+        systemDevicesCheckedAt: now,
+      ),
+      midi: const MidiSnapshot(devices: [otherDongle]),
+      uhostNameMatch: 'acme',
+      budProNameMatch: 'acme ble',
+      expectedKind: LocalStatusKind.takenByOtherOrOff,
+      expectedSeverity: StatusSeverity.redAmber,
+      expectedBudProStatus: BudProLinkStatus.pluggedInNotLinked,
+    ),
     _Case(
       name: 'Uhost connected via BLE system devices -> heldByThisDeviceBle',
       ble: BleSnapshot(
@@ -352,6 +402,7 @@ void main() {
           midi: c.midi,
           now: now,
           uhostNameMatch: c.uhostNameMatch,
+          budProNameMatch: c.budProNameMatch,
           rememberedUhostRemoteId: c.rememberedUhostRemoteId,
           ignoreAdapterOff: c.ignoreAdapterOff,
         );

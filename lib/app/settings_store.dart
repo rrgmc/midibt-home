@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_settings.dart';
 import '../detect/ble_signals.dart';
+import '../detect/midi_signals.dart';
 import '../platform/android/android_device_info.dart';
 import '../platform/ios/ios_device_info.dart';
 import '../sync/protocol.dart';
@@ -72,6 +73,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const _kDeviceId = 'midibt.device_id';
   static const _kDeviceName = 'midibt.device_name';
   static const _kUhostNameMatch = 'midibt.uhost_name_match';
+  static const _kBudProNameMatch = 'midibt.budpro_name_match';
   static const _kRememberedUhostId = 'midibt.remembered_uhost_remote_id';
   static const _kListenToBudPro = 'midibt.listen_to_budpro';
   static const _kSyncEnabled = 'midibt.sync_enabled';
@@ -123,6 +125,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
 
     final storedName = prefs.getString(_kDeviceName);
     final storedMatch = prefs.getString(_kUhostNameMatch);
+    final storedBudProMatch = prefs.getString(_kBudProNameMatch);
     final rememberedId = prefs.getString(_kRememberedUhostId);
     final listenToBudPro = prefs.getBool(_kListenToBudPro);
     final syncEnabled = prefs.getBool(_kSyncEnabled);
@@ -141,6 +144,10 @@ class SharedPreferencesSettingsStore implements SettingsStore {
       uhostNameMatch: (storedMatch != null && storedMatch.trim().isNotEmpty)
           ? storedMatch
           : kDefaultUhostName,
+      budProNameMatch:
+          (storedBudProMatch != null && storedBudProMatch.trim().isNotEmpty)
+          ? storedBudProMatch
+          : kDefaultBudProName,
       rememberedUhostRemoteId:
           (rememberedId != null && rememberedId.trim().isNotEmpty)
           ? rememberedId
@@ -167,6 +174,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     }
     await prefs.setString(_kDeviceName, settings.deviceName);
     await prefs.setString(_kUhostNameMatch, settings.uhostNameMatch);
+    await prefs.setString(_kBudProNameMatch, settings.budProNameMatch);
     if (settings.rememberedUhostRemoteId == null ||
         settings.rememberedUhostRemoteId!.isEmpty) {
       await prefs.remove(_kRememberedUhostId);

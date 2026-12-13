@@ -453,6 +453,7 @@ class StatusController extends ChangeNotifier {
     await midiDetector.start();
     if (_disposed) return;
 
+    await midiDetector.setBudProNameMatch(_settings.budProNameMatch);
     await midiDetector.setBudProListening(_settings.listenToBudPro);
     if (_disposed) return;
 
@@ -502,10 +503,14 @@ class StatusController extends ChangeNotifier {
 
   Future<void> updateSettings(AppSettings next) async {
     final prevListen = _settings.listenToBudPro;
+    final prevBudProMatch = _settings.budProNameMatch;
     _settings = next;
     await settingsStore.save(next);
     if (_disposed) return;
 
+    if (prevBudProMatch != next.budProNameMatch) {
+      await midiDetector.setBudProNameMatch(next.budProNameMatch);
+    }
     if (prevListen != next.listenToBudPro) {
       await midiDetector.setBudProListening(next.listenToBudPro);
     }
@@ -577,6 +582,7 @@ class StatusController extends ChangeNotifier {
       midi: _midi,
       now: _clock(),
       uhostNameMatch: _settings.uhostNameMatch,
+      budProNameMatch: _settings.budProNameMatch,
       rememberedUhostRemoteId: _settings.rememberedUhostRemoteId,
       ignoreAdapterOff: _ignoreAdapterOff,
     );

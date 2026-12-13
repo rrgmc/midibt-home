@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/connection_actions.dart';
+import '../core/device_candidates.dart';
 import '../core/handover.dart';
 import '../core/status_model.dart';
 import '../detect/fake_detectors.dart';
@@ -310,6 +311,10 @@ class _StatusScreenState extends State<StatusScreen>
           showTrayOptions: shell.supportsTray,
           initialStartAtLogin: startAtLogin,
           onStartAtLoginChanged: shell.setStartAtLogin,
+          devicesChanged: widget.controller,
+          uhostCandidates: () =>
+              bleMidiCandidates(widget.controller.ble, now: DateTime.now()),
+          budProCandidates: () => usbMidiCandidates(widget.controller.midi),
         ),
       ),
     );

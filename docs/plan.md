@@ -19,7 +19,7 @@ Each device works out its own state. The host (see Sync) combines the states of 
 | State | Signal | Colour |
 |---|---|---|
 | **This device has it (Bluetooth)** | The Uhost is in this device's list of connected system devices (connected by any app) | green |
-| **This device has it (Bud Pro)** | A "WIDI Bud Pro" USB MIDI device is present; shown as "active" if MIDI has arrived recently | green |
+| **This device has it (Bud Pro)** | A USB MIDI device matching the Bud Pro name (setting, default "WIDI Bud Pro") is present; shown as "active" if MIDI has arrived recently | green |
 | **Free** | This device or another one saw the Uhost advertising in the last N seconds | grey |
 | **Taken by \<device\>** | Another device reported that it holds it (from the host) | red |
 | **Taken by an unknown device, or off** | Not advertising, and no device reports holding it | red/amber |

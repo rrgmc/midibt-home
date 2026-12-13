@@ -1,7 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midibt_home/app/settings_store.dart';
+import 'package:midibt_home/detect/midi_signals.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  group('SharedPreferencesSettingsStore Bud Pro name match', () {
+    test('defaults to WIDI Bud Pro, also when stored blank', () async {
+      SharedPreferences.setMockInitialValues({'midibt.device_name': 'Desk'});
+      final store = SharedPreferencesSettingsStore();
+      expect((await store.load()).budProNameMatch, kDefaultBudProName);
+
+      SharedPreferences.setMockInitialValues({
+        'midibt.device_name': 'Desk',
+        'midibt.budpro_name_match': '  ',
+      });
+      expect((await store.load()).budProNameMatch, kDefaultBudProName);
+    });
+
+    test('round-trips a custom value', () async {
+      SharedPreferences.setMockInitialValues({'midibt.device_name': 'Desk'});
+      final store = SharedPreferencesSettingsStore();
+      final loaded = await store.load();
+      await store.save(loaded.copyWith(budProNameMatch: 'Acme Dongle'));
+      expect((await store.load()).budProNameMatch, 'Acme Dongle');
+    });
+  });
+
   group('sanitizeDefaultHostname', () {
     test('rejects null, empty, and loopback placeholders', () {
       expect(sanitizeDefaultHostname(null), isNull);

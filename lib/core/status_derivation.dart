@@ -18,6 +18,7 @@ DerivedStatus deriveLocalStatus({
   required MidiSnapshot midi,
   required DateTime now,
   String uhostNameMatch = kDefaultUhostName,
+  String budProNameMatch = kDefaultBudProName,
   String? rememberedUhostRemoteId,
   bool ignoreAdapterOff = false,
   Duration advertFreshnessWindow = kDefaultAdvertFreshnessWindow,
@@ -40,7 +41,7 @@ DerivedStatus deriveLocalStatus({
   }
 
   bool isBudProName(String candidate) =>
-      candidate.toLowerCase().contains(kBudProNameSubstring);
+      nameMatches(candidate, budProNameMatch);
 
   bool isFresh(DateTime timestamp, Duration window) {
     final age = now.difference(timestamp);
@@ -89,7 +90,8 @@ DerivedStatus deriveLocalStatus({
   }
 
   // 3. Evaluate local WIDI Bud Pro USB MIDI state.
-  final hasBudPro = midi.budProDevices.isNotEmpty;
+  final budProDevices = midi.budProDevices(budProNameMatch);
+  final hasBudPro = budProDevices.isNotEmpty;
   final budProActive =
       hasBudPro &&
       midi.lastMessageAt != null &&
@@ -165,7 +167,7 @@ DerivedStatus deriveLocalStatus({
       kind: LocalStatusKind.heldByThisDeviceBudPro,
       severity: StatusSeverity.green,
       title: 'This device has it (Bud Pro)',
-      detail: 'WIDI Bud Pro is plugged in (no recent MIDI).',
+      detail: '${budProDevices.first.name} is plugged in (no recent MIDI).',
       helpText:
           'Unplug the WIDI Bud Pro dongle from this device. '
           'Fallback: hold the Uhost button for 3 s (Force Peripheral).',
