@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
+import '../core/device_candidates.dart';
 import '../detect/ble_signals.dart';
 import '../detect/midi_signals.dart';
 import '../sync/protocol.dart';
@@ -14,6 +15,9 @@ class SettingsScreen extends StatefulWidget {
     this.showTrayOptions = false,
     this.initialStartAtLogin = false,
     this.onStartAtLoginChanged,
+    this.devicesChanged,
+    this.uhostCandidates,
+    this.budProCandidates,
   });
 
   final AppSettings initialSettings;
@@ -23,6 +27,16 @@ class SettingsScreen extends StatefulWidget {
   final bool showTrayOptions;
   final bool initialStartAtLogin;
   final Future<void> Function(bool enabled)? onStartAtLoginChanged;
+
+  /// Notifies when the detectors' passive signals change, so an open picker
+  /// updates its list.
+  final Listenable? devicesChanged;
+
+  /// Bluetooth MIDI devices seen right now; null hides the Uhost picker.
+  final List<DeviceCandidate> Function()? uhostCandidates;
+
+  /// USB MIDI devices plugged in right now; null hides the Bud Pro picker.
+  final List<DeviceCandidate> Function()? budProCandidates;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -119,6 +133,81 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(context).pop();
   }
 
+  Future<void> _chooseUhost() async {
+    final picked = await _chooseDevice(
+      title: 'Choose the Uhost',
+      emptyText:
+          'No Bluetooth MIDI device seen. The Uhost shows here only while it is '
+          'free (advertising) or connected to this device; one held by another '
+          'device is invisible.',
+      candidates: widget.uhostCandidates!,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _uhostMatchController.text = picked.name;
+      _rememberedUhostId = picked.bluetoothId ?? _rememberedUhostId;
+    });
+  }
+
+  Future<void> _chooseBudPro() async {
+    final picked = await _chooseDevice(
+      title: 'Choose the Bud Pro',
+      emptyText:
+          'No USB MIDI device plugged in. Plug the dongle into this device '
+          'to pick it.',
+      candidates: widget.budProCandidates!,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _budProMatchController.text = picked.name);
+  }
+
+  /// Lists what the detectors see passively; picking only fills the field.
+  Future<DeviceCandidate?> _chooseDevice({
+    required String title,
+    required String emptyText,
+    required List<DeviceCandidate> Function() candidates,
+  }) {
+    return showDialog<DeviceCandidate>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        contentPadding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+        content: SizedBox(
+          width: 400,
+          child: ListenableBuilder(
+            listenable: widget.devicesChanged ?? const _NeverChanges(),
+            builder: (context, _) {
+              final list = candidates();
+              if (list.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(emptyText),
+                );
+              }
+              return ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final c in list)
+                    ListTile(
+                      title: Text(c.name),
+                      subtitle: Text(c.detail),
+                      onTap: () => Navigator.of(context).pop(c),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -150,22 +239,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: _uhostMatchController,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Uhost name match',
-              helperText:
-                  'Case-insensitive substring (default: WIDI Uhost). Useful if renamed in the WIDI app.',
-              border: OutlineInputBorder(),
+              helperText: 'Case-insensitive substring (default: WIDI Uhost). Useful if renamed in the WIDI app.',
+              helperMaxLines: 3,
+              border: const OutlineInputBorder(),
+              suffixIcon: widget.uhostCandidates == null
+                  ? null
+                  : IconButton(
+                      tooltip: 'Choose a Bluetooth MIDI device',
+                      icon: const Icon(Icons.list_alt_outlined),
+                      onPressed: _chooseUhost,
+                    ),
             ),
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _budProMatchController,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Bud Pro name match',
-              helperText:
-                  'Case-insensitive substring of the USB MIDI dongle linked to the Uhost (default: WIDI Bud Pro).',
-              border: OutlineInputBorder(),
+              helperText: 'Case-insensitive substring of the USB MIDI dongle linked to the Uhost (default: WIDI Bud Pro).',
+              helperMaxLines: 3,
+              border: const OutlineInputBorder(),
+              suffixIcon: widget.budProCandidates == null
+                  ? null
+                  : IconButton(
+                      tooltip: 'Choose a USB MIDI device',
+                      icon: const Icon(Icons.list_alt_outlined),
+                      onPressed: _chooseBudPro,
+                    ),
             ),
             textInputAction: TextInputAction.next,
           ),
@@ -250,8 +353,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: _manualHostController,
               decoration: const InputDecoration(
                 labelText: 'Manual host address (optional)',
-                helperText:
-                    'Leave blank to auto-discover via mDNS (_midibt._tcp). Format: host or host:port.',
+                helperText: 'Leave blank to auto-discover via mDNS (_midibt._tcp). Format: host or host:port.',
                 border: OutlineInputBorder(),
               ),
               textInputAction: TextInputAction.done,
@@ -291,4 +393,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+class _NeverChanges implements Listenable {
+  const _NeverChanges();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }
