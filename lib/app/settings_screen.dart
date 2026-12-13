@@ -5,6 +5,7 @@ import '../core/device_candidates.dart';
 import '../detect/ble_signals.dart';
 import '../detect/midi_signals.dart';
 import '../sync/protocol.dart';
+import 'update_controller.dart';
 
 /// Settings screen for device name, Uhost matching, Bud Pro listening, and LAN sync.
 class SettingsScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
     this.devicesChanged,
     this.uhostCandidates,
     this.budProCandidates,
+    this.updateController,
   });
 
   final AppSettings initialSettings;
@@ -38,6 +40,9 @@ class SettingsScreen extends StatefulWidget {
   /// USB MIDI devices plugged in right now; null hides the Bud Pro picker.
   final List<DeviceCandidate> Function()? budProCandidates;
 
+  /// Shows the Updates section; null hides it.
+  final UpdateController? updateController;
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -54,6 +59,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _closeToTray;
   late bool _releaseOnTake;
   late bool _startAtLogin;
+  late bool _checkForUpdates;
+  String? _checkMessage;
   String? _rememberedUhostId;
   bool _saving = false;
 
@@ -81,6 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _closeToTray = widget.initialSettings.closeToTray;
     _releaseOnTake = widget.initialSettings.releaseOnTake;
     _startAtLogin = widget.initialStartAtLogin;
+    _checkForUpdates = widget.updateController?.enabled ?? true;
     _rememberedUhostId = widget.initialSettings.rememberedUhostRemoteId;
   }
 
@@ -128,9 +136,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _startAtLogin != widget.initialStartAtLogin) {
       await widget.onStartAtLoginChanged?.call(_startAtLogin);
     }
+    await widget.updateController?.setEnabled(_checkForUpdates);
     if (!mounted) return;
     setState(() => _saving = false);
     Navigator.of(context).pop();
+  }
+
+  Future<void> _checkNow() async {
+    final controller = widget.updateController!;
+    setState(() => _checkMessage = null);
+    final result = await controller.checkNow();
+    if (!mounted) return;
+    setState(() {
+      _checkMessage = switch (result) {
+        ManualCheckResult.updateAvailable =>
+          'Version ${controller.available?.version ?? 'newer'} is available: '
+              'see the notice on the main screen.',
+        ManualCheckResult.upToDate => 'You have the latest version.',
+        ManualCheckResult.failed =>
+          'Could not check for updates. Check the connection and try again.',
+      };
+    });
+  }
+
+  Widget _buildUpdates(UpdateController controller) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Check for updates'),
+            subtitle: const Text(
+              'Once a day, asks GitHub whether a newer release is out and '
+              'shows a notice with the download link. Nothing is installed '
+              'by itself.',
+            ),
+            value: _checkForUpdates,
+            onChanged: (value) => setState(() => _checkForUpdates = value),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Version ${controller.version ?? '…'}'),
+            subtitle: _checkMessage == null ? null : Text(_checkMessage!),
+            trailing: controller.checking
+                ? const SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : TextButton(
+                    onPressed: controller.version == null ? null : _checkNow,
+                    child: const Text('Check now'),
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _chooseUhost() async {
@@ -382,6 +444,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: _startAtLogin,
               onChanged: (value) => setState(() => _startAtLogin = value),
             ),
+          ],
+          if (widget.updateController case final updates?) ...[
+            const Divider(height: 28),
+            Text('Updates', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            _buildUpdates(updates),
           ],
           const SizedBox(height: 24),
           FilledButton.icon(

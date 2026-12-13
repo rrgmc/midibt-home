@@ -15,17 +15,23 @@ import '../sync/sync_coordinator.dart';
 import 'settings_screen.dart';
 import 'spike_screen.dart';
 import 'status_controller.dart';
+import 'update_controller.dart';
+import 'update_notice.dart';
 
 /// Main app screen: derived status card, help text, LAN sync devices, and actions.
 class StatusScreen extends StatefulWidget {
   const StatusScreen({
     super.key,
     required this.controller,
+    this.updateController,
     this.fakeRig,
     this.fakePeersRig,
   });
 
   final StatusController controller;
+
+  /// Checks for a newer release; null hides the notice and the settings section.
+  final UpdateController? updateController;
   final FakeHardwareRig? fakeRig;
   final FakeLanPeersRig? fakePeersRig;
 
@@ -44,9 +50,11 @@ class _StatusScreenState extends State<StatusScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_onControllerChanged);
+    widget.updateController?.addListener(_onControllerChanged);
     _outcomeSub = widget.controller.outgoingOutcomes.listen(_onOutcome);
     _noticeSub = widget.controller.notices.listen(_onNotice);
     unawaited(widget.controller.start());
+    unawaited(widget.updateController?.start());
   }
 
   void _onOutcome(OutgoingRequestOutcome outcome) {
@@ -228,6 +236,7 @@ class _StatusScreenState extends State<StatusScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
+    widget.updateController?.removeListener(_onControllerChanged);
     unawaited(_outcomeSub?.cancel());
     unawaited(_noticeSub?.cancel());
     unawaited(widget.fakePeersRig?.dispose());
@@ -315,6 +324,7 @@ class _StatusScreenState extends State<StatusScreen>
           uhostCandidates: () =>
               bleMidiCandidates(widget.controller.ble, now: DateTime.now()),
           budProCandidates: () => usbMidiCandidates(widget.controller.midi),
+          updateController: widget.updateController,
         ),
       ),
     );
@@ -377,6 +387,14 @@ class _StatusScreenState extends State<StatusScreen>
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (widget.updateController?.available case final update?) ...[
+                  UpdateNoticeCard(
+                    update: update,
+                    onSkip: widget.updateController!.skip,
+                    onLater: widget.updateController!.later,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (widget.controller.incomingRequest != null) ...[
                   _buildIncomingRequestCard(
                     theme,

@@ -287,3 +287,5 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       prerelease: ${{ needs.check.outputs.prerelease }}
       title: MIDIBT Home ${{ needs.check.outputs.version }}
+      # update.json, which the app reads to tell its users about a newer release (update-check).
+      update-manifest: true

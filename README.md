@@ -42,6 +42,8 @@ holds it, so "why can't I connect?" usually means a walk around the house.
 - **Which devices it watches**: matched by name (default *WIDI Uhost* and *WIDI Bud Pro*), set in
   Settings or picked from the Bluetooth MIDI devices and USB MIDI devices this device sees.
 - **Windows**: tray icon, close to tray, notifications and start at sign-in.
+- **Update notice**: once a day the app asks GitHub whether a newer release is out and offers its
+  download; it installs nothing itself. Turn it off, or check now, in Settings.
 
 ### It never steals the interface
 
