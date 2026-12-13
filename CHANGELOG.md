@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-13
+
+### Added
+
+- Take keyboard: a device can turn on "Let other devices take the keyboard" in Settings (off by
+  default). Another device then shows "Take keyboard from <device>" next to "Request keyboard", and
+  tapping it makes the holder release the WIDI Uhost at once, without asking. Works where the app
+  can release: Windows with Windows MIDI Services, and Android for a link the app connected.
+- Windows with Windows MIDI Services: a Release button drops the PC's link to the WIDI Uhost and
+  keeps the pairing, and the PC leaves the Uhost alone until you tap Connect. Connect pairs only the
+  first time, then has Windows MIDI Services connect it, and stops it connecting later if the
+  Uhost does not answer within 15 s.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
