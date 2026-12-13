@@ -90,4 +90,8 @@ The screenshots above are rendered from fake hardware by
 - [docs/release.md](docs/release.md): release files, signing and one-time setup.
 - [CHANGELOG.md](CHANGELOG.md)
 
+## License
+
+[MIT](LICENSE).
+
 WIDI, WIDI Uhost and WIDI Bud Pro are products of CME. This project is not affiliated with CME.
