@@ -2,6 +2,7 @@ import 'dart:io' show InternetAddress, Platform;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'app/app_theme.dart';
 import 'app/host_shell.dart';
 import 'app/settings_store.dart';
 import 'app/status_controller.dart';
@@ -86,10 +87,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'MIDIBT Home',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-        useMaterial3: true,
-      ),
+      theme: buildAppTheme(),
       home: StatusScreen(
         controller: _controller,
         fakeRig: _fakeRig,
