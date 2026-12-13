@@ -15,11 +15,19 @@ A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, published as a prerelease) starts `.github/wor
 | `midibt-home-vX.Y.Z-macos-universal.dmg` | macOS: signed with Developer ID and notarized; drag the app to Applications |
 | `midibt-home-vX.Y.Z-ios.ipa` | iOS/iPadOS: unsigned; a sideloading tool signs it when it installs it (below) |
 | `SHA256SUMS.txt` | checksums of the files above |
+| `update.json` | the version, notes and one download per platform, which the app reads to offer an update (below) |
 
 The Windows installer comes from `windows/installer/`: `build.ps1` puts the VC++ runtime next to the
 app and compiles `midibt-home.iss` with Inno Setup 6. After `flutter build windows --release`,
 `pwsh windows/installer/build.ps1 -Version X.Y.Z` builds it locally into `dist/`. Never change the
 `AppId` in the `.iss`: it is how Windows recognises an update.
+
+The app fetches `releases/latest/download/update.json` at start-up, at most once a day (and from
+*Check now* in Settings), with the `update_check` package of personal-ai-shared. A newer version
+shows a notice with the download for that platform (keys `android`, `windows-x86_64`,
+`macos-universal`, `ios`, guessed from the file names above); it never installs anything itself.
+Prereleases are never `latest`, so they never reach it. Keep the file names: a new name that the
+guess misses needs an `update-assets` line in `publish`.
 
 ## Cutting a release
 

@@ -5,6 +5,7 @@ features:
   - ci
   - release
   - changelog
+  - update-check
 release-environment: release
 # Flutter for four platforms: the generic templates cannot build it.
 custom:
