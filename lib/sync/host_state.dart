@@ -57,9 +57,11 @@ class SyncHostState {
         uhostAdvertSeenAt: message.uhostAdvertSeenAt?.toUtc(),
         btState: message.btState,
         lastSeenAt: now,
+        releaseOnTake: message.releaseOnTake,
       );
     } else {
       existing
+        ..releaseOnTake = message.releaseOnTake
         ..link = message.link
         ..budproActive = message.budproActive
         ..uhostAdvertSeenAt = message.uhostAdvertSeenAt?.toUtc()
@@ -101,6 +103,7 @@ class SyncHostState {
           btState: entry.btState,
           lastSeenAt: entry.lastSeenAt,
           stale: stale,
+          releaseOnTake: entry.releaseOnTake,
         ),
       );
     }
@@ -170,6 +173,7 @@ class _DeviceEntry {
     required this.btState,
     required this.lastSeenAt,
     this.uhostAdvertSeenAt,
+    this.releaseOnTake = false,
   });
 
   final String deviceId;
@@ -181,4 +185,5 @@ class _DeviceEntry {
   DateTime? uhostAdvertSeenAt;
   String btState;
   DateTime lastSeenAt;
+  bool releaseOnTake;
 }

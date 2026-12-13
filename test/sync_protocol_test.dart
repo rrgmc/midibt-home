@@ -111,6 +111,53 @@ void main() {
       expect((SyncMessage.decode(pong.encode()) as PongMessage).at, ts);
     });
 
+    test('take and releaseOnTake are optional, false when absent', () {
+      final take = RequestKeyboardMessage(fromDeviceId: 'dev-2', take: true);
+      expect(take.toJson()['take'], isTrue);
+      expect(
+        (SyncMessage.decode(take.encode()) as RequestKeyboardMessage).take,
+        isTrue,
+      );
+      final plain = RequestKeyboardMessage(fromDeviceId: 'dev-2');
+      expect(plain.toJson().containsKey('take'), isFalse);
+      expect(
+        (SyncMessage.decode(plain.encode()) as RequestKeyboardMessage).take,
+        isFalse,
+      );
+
+      final status = StatusMessage(
+        deviceId: 'dev-1',
+        link: DeviceLinkKind.ble,
+        budproActive: false,
+        btState: 'on',
+        at: ts,
+        releaseOnTake: true,
+      );
+      expect(
+        (SyncMessage.decode(status.encode()) as StatusMessage).releaseOnTake,
+        isTrue,
+      );
+      final device = DeviceSyncSnapshot(
+        deviceId: 'dev-1',
+        name: 'PC',
+        platform: 'windows',
+        appVersion: '1.0.0',
+        link: DeviceLinkKind.ble,
+        budproActive: false,
+        btState: 'on',
+        lastSeenAt: ts,
+        stale: false,
+        releaseOnTake: true,
+      );
+      expect(DeviceSyncSnapshot.fromJson(device.toJson()), device);
+      expect(
+        DeviceSyncSnapshot.fromJson(
+          {...device.toJson()}..remove('releaseOnTake'),
+        ).releaseOnTake,
+        isFalse,
+      );
+    });
+
     test('rejects version mismatch with isVersionMismatch=true', () {
       expect(
         () => SyncMessage.decode('{"v": 99, "type": "ping", "at": "2026-12-12T14:30:00Z"}'),

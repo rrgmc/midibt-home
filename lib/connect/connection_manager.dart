@@ -29,7 +29,8 @@ class ConnectionResult {
 ///
 /// Kept apart from `lib/detect/` so detectors stay passive. Every method runs
 /// only from a user's tap on this device: never on startup, in the background
-/// or from a LAN message.
+/// or from a LAN message. The one exception: [release] for a take request,
+/// when this device's user turned on `AppSettings.releaseOnTake`.
 abstract class ConnectionManager {
   /// What the OS allows now. Call [refresh] to update it.
   ConnectionSupport get support;

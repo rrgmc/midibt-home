@@ -93,6 +93,7 @@ class DeviceSyncSnapshot {
     required this.lastSeenAt,
     required this.stale,
     this.uhostAdvertSeenAt,
+    this.releaseOnTake = false,
   });
 
   final String deviceId;
@@ -105,6 +106,10 @@ class DeviceSyncSnapshot {
   final String btState;
   final DateTime lastSeenAt;
   final bool stale;
+
+  /// This device releases the Uhost by itself when another device sends a
+  /// take request (its user allowed it, and it can release now).
+  final bool releaseOnTake;
 
   bool get isHolding =>
       !stale && (link == DeviceLinkKind.ble || link == DeviceLinkKind.budpro);
@@ -120,6 +125,7 @@ class DeviceSyncSnapshot {
     'btState': btState,
     'lastSeenAt': lastSeenAt.toUtc().toIso8601String(),
     'stale': stale,
+    if (releaseOnTake) 'releaseOnTake': true,
   };
 
   static DeviceSyncSnapshot fromJson(Map<String, Object?> json) {
@@ -134,6 +140,7 @@ class DeviceSyncSnapshot {
       btState: _optionalString(json, 'btState') ?? 'unknown',
       lastSeenAt: _requireDateTime(json, 'lastSeenAt'),
       stale: _optionalBool(json, 'stale') ?? false,
+      releaseOnTake: _optionalBool(json, 'releaseOnTake') ?? false,
     );
   }
 
@@ -150,7 +157,8 @@ class DeviceSyncSnapshot {
         other.uhostAdvertSeenAt == uhostAdvertSeenAt &&
         other.btState == btState &&
         other.lastSeenAt == lastSeenAt &&
-        other.stale == stale;
+        other.stale == stale &&
+        other.releaseOnTake == releaseOnTake;
   }
 
   @override
@@ -165,6 +173,7 @@ class DeviceSyncSnapshot {
     btState,
     lastSeenAt,
     stale,
+    releaseOnTake,
   );
 }
 
@@ -223,6 +232,7 @@ sealed class SyncMessage {
           uhostAdvertSeenAt: _optionalDateTime(json, 'uhostAdvertSeenAt'),
           btState: _requireString(json, 'btState'),
           at: _requireDateTime(json, 'at'),
+          releaseOnTake: _optionalBool(json, 'releaseOnTake') ?? false,
         );
       case 'snapshot':
         final rawDevices = json['devices'];
@@ -267,6 +277,7 @@ sealed class SyncMessage {
           fromDeviceId: _requireString(json, 'fromDeviceId'),
           fromDeviceName: _optionalString(json, 'fromDeviceName'),
           at: _optionalDateTime(json, 'at'),
+          take: _optionalBool(json, 'take') ?? false,
         );
       case 'ping':
         return PingMessage(
@@ -322,6 +333,7 @@ class StatusMessage extends SyncMessage {
     required this.btState,
     required this.at,
     this.uhostAdvertSeenAt,
+    this.releaseOnTake = false,
     super.version = kSyncProtocolVersion,
   });
 
@@ -331,6 +343,10 @@ class StatusMessage extends SyncMessage {
   final DateTime? uhostAdvertSeenAt;
   final String btState;
   final DateTime at;
+
+  /// See [DeviceSyncSnapshot.releaseOnTake]. Optional on the wire, so older
+  /// apps read it as false.
+  final bool releaseOnTake;
 
   @override
   String get type => 'status';
@@ -345,6 +361,7 @@ class StatusMessage extends SyncMessage {
     'uhostAdvertSeenAt': uhostAdvertSeenAt?.toUtc().toIso8601String(),
     'btState': btState,
     'at': at.toUtc().toIso8601String(),
+    if (releaseOnTake) 'releaseOnTake': true,
   };
 }
 
@@ -387,18 +404,24 @@ class SnapshotMessage extends SyncMessage {
   };
 }
 
-/// Client -> host -> holder handover request (handled in UI in Phase 4).
+/// Client -> host -> holder handover request.
+///
+/// With [take], the holder releases the Uhost by itself if its user allowed
+/// it ([DeviceSyncSnapshot.releaseOnTake]); otherwise, and in apps that do not
+/// know the field, it is an ordinary request that the holder answers by hand.
 class RequestKeyboardMessage extends SyncMessage {
   const RequestKeyboardMessage({
     required this.fromDeviceId,
     this.fromDeviceName,
     this.at,
+    this.take = false,
     super.version = kSyncProtocolVersion,
   });
 
   final String fromDeviceId;
   final String? fromDeviceName;
   final DateTime? at;
+  final bool take;
 
   @override
   String get type => 'request_keyboard';
@@ -410,6 +433,7 @@ class RequestKeyboardMessage extends SyncMessage {
     'fromDeviceId': fromDeviceId,
     if (fromDeviceName != null) 'fromDeviceName': fromDeviceName,
     if (at != null) 'at': at!.toUtc().toIso8601String(),
+    if (take) 'take': true,
   };
 }
 

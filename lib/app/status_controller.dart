@@ -46,7 +46,9 @@ class StatusController extends ChangeNotifier {
   final HostShell hostShell;
 
   /// Changes this device's link to the Uhost; used only from a user's tap
-  /// ([runConnectionAction]), never from detection or a LAN message.
+  /// ([runConnectionAction]), never from detection or a LAN message, except
+  /// Release for a take request when the user turned on
+  /// [AppSettings.releaseOnTake].
   final ConnectionManager connectionManager;
   final String appVersion;
   final bool _ignoreAdapterOff;
@@ -64,6 +66,7 @@ class StatusController extends ChangeNotifier {
   StreamSubscription<RequestKeyboardMessage>? _requestSub;
   final _outcomeController =
       StreamController<OutgoingRequestOutcome>.broadcast();
+  final _noticeController = StreamController<String>.broadcast();
   IncomingKeyboardRequest? _incomingRequest;
   OutgoingKeyboardRequest? _outgoingRequest;
   Timer? _scanTimer;
@@ -94,6 +97,10 @@ class StatusController extends ChangeNotifier {
   /// One event per resolved [outgoingRequest] (free now, held here, expired).
   Stream<OutgoingRequestOutcome> get outgoingOutcomes =>
       _outcomeController.stream;
+
+  /// One-off messages for this device's user (another device took the
+  /// keyboard), shown as a snackbar.
+  Stream<String> get notices => _noticeController.stream;
 
   bool get _localHolds =>
       _localStatus.kind == LocalStatusKind.heldByThisDeviceBle ||
@@ -131,6 +138,22 @@ class StatusController extends ChangeNotifier {
   bool get canRequestKeyboard =>
       syncState.isSharedAvailable && !_localHolds && remoteHolders.isNotEmpty;
 
+  /// True when every remote holder releases by itself on a take request, so
+  /// this device can take the keyboard without the holder's user.
+  bool get canTakeKeyboard =>
+      canRequestKeyboard && remoteHolders.every((d) => d.releaseOnTake);
+
+  /// True when this device would release on a take request now: its user
+  /// allowed it and Release is available (held here over Bluetooth).
+  bool get _releasesOnTake =>
+      _settings.releaseOnTake &&
+      availableConnectionActions(
+        support: connectionManager.support,
+        localKind: _localStatus.kind,
+        displayKind: _localStatus.kind,
+        hasTarget: _uhostRemoteId != null,
+      ).contains(ConnectionAction.release);
+
   /// True while a request was sent less than [kHandoverResendCooldown] ago.
   bool get requestCoolingDown {
     final sent = _outgoingRequest?.sentAt;
@@ -138,12 +161,19 @@ class StatusController extends ChangeNotifier {
   }
 
   /// Asks the holder (through the host) to release the interface.
-  bool requestKeyboard() {
+  bool requestKeyboard() => _sendRequest(take: false);
+
+  /// Has the holder release the interface without asking its user; only
+  /// while [canTakeKeyboard].
+  bool takeKeyboard() => canTakeKeyboard && _sendRequest(take: true);
+
+  bool _sendRequest({required bool take}) {
     if (_disposed || !canRequestKeyboard || requestCoolingDown) return false;
-    syncCoordinator?.sendRequestKeyboard();
+    syncCoordinator?.sendRequestKeyboard(take: take);
     _outgoingRequest = OutgoingKeyboardRequest(
       sentAt: _clock(),
       holderNames: [for (final d in remoteHolders) d.name],
+      take: take,
     );
     notifyListeners();
     return true;
@@ -207,7 +237,10 @@ class StatusController extends ChangeNotifier {
     if (!connectionActions.contains(action)) {
       return const ConnectionResult.failed('Not available right now.');
     }
+    return _runAction(action);
+  }
 
+  Future<ConnectionResult> _runAction(ConnectionAction action) async {
     _runningAction = action;
     notifyListeners();
     final target = _connectionTarget;
@@ -268,8 +301,46 @@ class StatusController extends ChangeNotifier {
     if (!_localHolds) return;
 
     final fromName = _deviceName(message.fromDeviceId, message.fromDeviceName);
+    if (message.take && _releasesOnTake && _runningAction == null) {
+      unawaited(_releaseForTake(message.fromDeviceId, fromName));
+      return;
+    }
+    _showIncomingRequest(message.fromDeviceId, fromName);
+  }
+
+  /// Releases the Uhost for a take request; this device's user allowed it
+  /// with [AppSettings.releaseOnTake]. If Release fails, the request shows as
+  /// an ordinary one, with the error.
+  Future<void> _releaseForTake(String fromDeviceId, String fromName) async {
+    final result = await _runAction(ConnectionAction.release);
+    if (_disposed) return;
+    if (result.ok) {
+      const body = 'This device released the WIDI Uhost.';
+      if (!_noticeController.isClosed) {
+        _noticeController.add('$fromName took the keyboard. $body');
+      }
+      unawaited(
+        hostShell
+            .notify(title: '$fromName took the keyboard', body: body)
+            .catchError((Object _) {}),
+      );
+      return;
+    }
+    _showIncomingRequest(
+      fromDeviceId,
+      fromName,
+      failure: 'Release failed: ${result.message ?? 'unknown error'}',
+    );
+  }
+
+  void _showIncomingRequest(
+    String fromDeviceId,
+    String fromName, {
+    String? failure,
+  }) {
+    if (!_localHolds) return;
     _incomingRequest = IncomingKeyboardRequest(
-      fromDeviceId: message.fromDeviceId,
+      fromDeviceId: fromDeviceId,
       fromDeviceName: fromName,
       receivedAt: _clock(),
     );
@@ -283,7 +354,10 @@ class StatusController extends ChangeNotifier {
     );
     unawaited(
       hostShell
-          .notify(title: '$fromName wants the keyboard', body: steps.first)
+          .notify(
+            title: '$fromName wants the keyboard',
+            body: failure == null ? steps.first : '$failure ${steps.first}',
+          )
           .catchError((Object _) {}),
     );
   }
@@ -533,6 +607,7 @@ class StatusController extends ChangeNotifier {
       deviceId: _settings.deviceId,
       local: nextLocal,
       ble: _ble,
+      releaseOnTake: _releasesOnTake,
     );
 
     _status = _deriveDisplayNow();
@@ -550,6 +625,7 @@ class StatusController extends ChangeNotifier {
     unawaited(_midiSub?.cancel());
     unawaited(_requestSub?.cancel());
     unawaited(_outcomeController.close());
+    unawaited(_noticeController.close());
     unawaited(bleDetector.dispose());
     unawaited(midiDetector.dispose());
     if (_runningAction == ConnectionAction.connect) {
