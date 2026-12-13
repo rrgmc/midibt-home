@@ -6,6 +6,7 @@ import 'package:midibt_home/app/status_screen.dart';
 import 'package:midibt_home/connect/fake_connection_manager.dart';
 import 'package:midibt_home/core/app_settings.dart';
 import 'package:midibt_home/detect/fake_detectors.dart';
+import 'package:midibt_home/detect/midi_signals.dart';
 import 'package:midibt_home/sync/discovery.dart';
 import 'package:midibt_home/sync/sync_coordinator.dart';
 
@@ -109,6 +110,20 @@ void main() {
     expect(find.textContaining('This device: Studio Laptop'), findsOneWidget);
     final saved = await store.load();
     expect(saved.deviceName, 'Studio Laptop');
+    expect(saved.budProNameMatch, kDefaultBudProName);
+    expect(rig.midi.current.budProNameMatch, kDefaultBudProName);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Bud Pro name match'),
+      'Acme Dongle',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect((await store.load()).budProNameMatch, 'Acme Dongle');
+    expect(rig.midi.current.budProNameMatch, 'Acme Dongle');
   });
 
   testWidgets('Opening and closing Raw signals keeps detectors alive', (

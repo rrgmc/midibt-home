@@ -313,11 +313,13 @@ class _SpikeScreenState extends State<SpikeScreen> with WidgetsBindingObserver {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    d.isBudPro ? Icons.usb : Icons.piano,
-                    color: d.isBudPro ? Colors.green : null,
+                    d.isBudPro(_midi.budProNameMatch) ? Icons.usb : Icons.piano,
+                    color: d.isBudPro(_midi.budProNameMatch) ? Colors.green : null,
                   ),
                   title: Text(
-                    d.isBudPro ? '${d.name}  [Bud Pro match]' : d.name,
+                    d.isBudPro(_midi.budProNameMatch)
+                        ? '${d.name}  [Bud Pro match]'
+                        : d.name,
                   ),
                   subtitle: Text(
                     'type: ${d.type}  •  in: ${d.inputPortCount}  out: ${d.outputPortCount}  •  id: ${d.id}',

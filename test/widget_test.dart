@@ -70,6 +70,12 @@ class _FakeMidiDetector implements MidiDetector {
   }
 
   @override
+  Future<void> setBudProNameMatch(String pattern) async {
+    _current = _current.copyWith(budProNameMatch: pattern);
+    _controller.add(_current);
+  }
+
+  @override
   void clearEvents() {
     _current = _current.copyWith(totalMessagesReceived: 0, recentEvents: const []);
     _controller.add(_current);

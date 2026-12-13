@@ -127,16 +127,31 @@ class FlutterMidiCommandDetector implements MidiDetector {
     }
   }
 
+  @override
+  Future<void> setBudProNameMatch(String pattern) async {
+    if (pattern == _current.budProNameMatch) return;
+    _emit(_current.copyWith(budProNameMatch: pattern));
+    if (_current.listeningToBudPro) {
+      await _syncBudProConnections();
+    }
+  }
+
   Future<void> _syncBudProConnections() async {
     final budPros = _rawDevices.where(
       (d) =>
           d.type == MidiDeviceType.serial &&
-          d.name.toLowerCase().contains(kBudProNameSubstring),
+          nameMatches(d.name, _current.budProNameMatch),
     );
     final activeIds = budPros.map((d) => d.id).toSet();
 
-    // Remove stale references.
-    _connectedBudPros.removeWhere((id, _) => !activeIds.contains(id));
+    // Close ports that no longer match (unplugged, or the name match changed).
+    _connectedBudPros.removeWhere((id, device) {
+      if (activeIds.contains(id)) return false;
+      try {
+        _midi.disconnectDevice(device);
+      } catch (_) {}
+      return true;
+    });
 
     for (final device in budPros) {
       if (_connectedBudPros.containsKey(device.id)) continue;

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
 import '../detect/ble_signals.dart';
+import '../detect/midi_signals.dart';
 import '../sync/protocol.dart';
 
 /// Settings screen for device name, Uhost matching, Bud Pro listening, and LAN sync.
@@ -30,6 +31,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _deviceNameController;
   late final TextEditingController _uhostMatchController;
+  late final TextEditingController _budProMatchController;
   late final TextEditingController _syncPortController;
   late final TextEditingController _manualHostController;
   late bool _listenToBudPro;
@@ -46,6 +48,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _deviceNameController = TextEditingController(
       text: widget.initialSettings.deviceName,
+    );
+    _budProMatchController = TextEditingController(
+      text: widget.initialSettings.budProNameMatch,
     );
     _uhostMatchController = TextEditingController(
       text: widget.initialSettings.uhostNameMatch,
@@ -69,6 +74,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _deviceNameController.dispose();
     _uhostMatchController.dispose();
+    _budProMatchController.dispose();
     _syncPortController.dispose();
     _manualHostController.dispose();
     super.dispose();
@@ -78,6 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _saving = true);
     final deviceName = _deviceNameController.text.trim();
     final uhostMatch = _uhostMatchController.text.trim();
+    final budProMatch = _budProMatchController.text.trim();
     final parsedPort = int.tryParse(_syncPortController.text.trim());
     final syncPort =
         (parsedPort != null && parsedPort > 0 && parsedPort <= 65535)
@@ -90,6 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ? widget.initialSettings.deviceName
           : deviceName,
       uhostNameMatch: uhostMatch.isEmpty ? kDefaultUhostName : uhostMatch,
+      budProNameMatch: budProMatch.isEmpty ? kDefaultBudProName : budProMatch,
       rememberedUhostRemoteId: _rememberedUhostId,
       clearRememberedUhostRemoteId: _rememberedUhostId == null,
       listenToBudPro: _listenToBudPro,
@@ -146,6 +154,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               labelText: 'Uhost name match',
               helperText:
                   'Case-insensitive substring (default: WIDI Uhost). Useful if renamed in the WIDI app.',
+              border: OutlineInputBorder(),
+            ),
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _budProMatchController,
+            decoration: const InputDecoration(
+              labelText: 'Bud Pro name match',
+              helperText:
+                  'Case-insensitive substring of the USB MIDI dongle linked to the Uhost (default: WIDI Bud Pro).',
               border: OutlineInputBorder(),
             ),
             textInputAction: TextInputAction.next,
