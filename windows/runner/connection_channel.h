@@ -6,6 +6,7 @@
 #include <flutter/method_channel.h>
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -17,10 +18,11 @@
 constexpr UINT kConnectionCallbackMessage = WM_APP + 103;
 
 // Connection actions on channel `midibt_home/connection` (see
-// lib/connect/connection_manager.dart): Connect (pairs the Uhost; Windows MIDI
-// Services then connects it on its own), Forget and Open Bluetooth settings.
-// Every call comes from a user's tap in the app. No Release yet: see
-// docs/test-matrix.md.
+// lib/connect/connection_manager.dart): Connect, Release (only with Windows
+// MIDI Services installed), Forget and Open Bluetooth settings. With MIDI
+// Services, Connect pairs if needed and runs `midi bluetooth connect`, and
+// Release runs `midi bluetooth disconnect`; without it, Connect only pairs.
+// Every call comes from a user's tap in the app.
 class ConnectionChannel
     : public std::enable_shared_from_this<ConnectionChannel> {
  public:
@@ -38,7 +40,7 @@ class ConnectionChannel
  private:
   using Result = std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>;
 
-  enum class Operation { kPair, kUnpair };
+  enum class Operation { kConnect, kRelease, kUnpair };
 
   struct PendingReply {
     Result result;
@@ -50,6 +52,8 @@ class ConnectionChannel
     Operation operation;
     uint64_t address;
     uint32_t timeout_ms;
+    // Set by cancelConnect; only a Connect reads it.
+    std::shared_ptr<std::atomic<bool>> cancel;
     Result result;
   };
 
@@ -68,6 +72,8 @@ class ConnectionChannel
   std::mutex mutex_;
   bool alive_ = true;
   std::queue<PendingReply> pending_;
+  // The running Connect's cancel flag, if any. Guarded by mutex_.
+  std::shared_ptr<std::atomic<bool>> connect_cancel_;
 };
 
 #endif  // RUNNER_CONNECTION_CHANNEL_H_

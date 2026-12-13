@@ -115,18 +115,26 @@ const String _kForcePeripheralFallback =
 /// [platform] is `Platform.operatingSystem`. On iOS and macOS the Uhost asks
 /// to pair when it connects, and the OS then takes a paired Uhost back
 /// whenever it is free, until it is forgotten in Bluetooth settings. On
-/// Windows, Connect pairs the Uhost and Windows MIDI Services then connects it,
-/// and takes it back whenever it is free, until Forget.
+/// Windows, Connect pairs the Uhost and Windows MIDI Services then connects it.
+/// With [releaseSupported] (MIDI Services' console is installed), Release
+/// drops the link and the PC leaves the Uhost alone until the next Connect;
+/// without it, the PC takes it back whenever it is free, until Forget.
 String connectionHelpText(
   DerivedStatus status,
   List<ConnectionAction> actions, {
   String platform = '',
+  bool releaseSupported = false,
 }) {
   final os = platform.toLowerCase();
   final apple = os == 'ios' || os == 'macos';
   final windows = os == 'windows';
   switch (status.kind) {
     case LocalStatusKind.heldByThisDeviceBle:
+      if (windows && actions.contains(ConnectionAction.release)) {
+        return 'Tap Release so another device can connect: this PC drops the '
+            'link and leaves the WIDI Uhost alone until you tap Connect. '
+            '$_kForcePeripheralFallback';
+      }
       if (actions.contains(ConnectionAction.release)) {
         return 'Tap Release so another device can connect. If the Uhost does '
             'not stay free, turn off Bluetooth on this device. '
@@ -154,6 +162,13 @@ String connectionHelpText(
         return 'Tap Connect, pick the WIDI Uhost and accept the pairing '
             'request. This device then takes it back whenever it is free, '
             'until you forget it in Bluetooth settings.';
+      }
+      if (windows &&
+          releaseSupported &&
+          actions.contains(ConnectionAction.connect)) {
+        return 'Tap Connect: this PC pairs the WIDI Uhost the first time '
+            '(right after the other device lets go) and Windows MIDI Services '
+            'connects it. The PC keeps it until you tap Release.';
       }
       if (windows && actions.contains(ConnectionAction.connect)) {
         return 'Tap Connect right after the other device lets go: this PC '

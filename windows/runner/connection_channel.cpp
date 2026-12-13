@@ -1,5 +1,7 @@
 #include "connection_channel.h"
 
+#include "connection_midi_services.h"
+
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
 
@@ -74,15 +76,32 @@ void ConnectionChannel::HandleMethodCall(
   const std::string& method = call.method_name();
   if (method == "getCapabilities") {
     flutter::EncodableMap map;
-    map[flutter::EncodableValue("actions")] =
-        Names({"connect", "forget", "openBluetoothSettings"});
-    map[flutter::EncodableValue("needTarget")] = Names({"connect", "forget"});
+    if (MidiServicesAvailable()) {
+      map[flutter::EncodableValue("actions")] =
+          Names({"connect", "release", "forget", "openBluetoothSettings"});
+      map[flutter::EncodableValue("needTarget")] =
+          Names({"connect", "release", "forget"});
+    } else {
+      map[flutter::EncodableValue("actions")] =
+          Names({"connect", "forget", "openBluetoothSettings"});
+      map[flutter::EncodableValue("needTarget")] =
+          Names({"connect", "forget"});
+    }
     result->Success(flutter::EncodableValue(std::move(map)));
   } else if (method == "connect") {
-    RunInBackground(Operation::kPair, call.arguments(), std::move(result));
+    RunInBackground(Operation::kConnect, call.arguments(), std::move(result));
   } else if (method == "cancelConnect") {
-    // The pairing cancels itself at the timeout Dart passed to connect.
+    // Each Connect also cancels itself at the timeout Dart passed to it.
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (connect_cancel_) connect_cancel_->store(true);
     result->Success(OutcomeValue(true, ""));
+  } else if (method == "release") {
+    if (!MidiServicesAvailable()) {
+      result->Success(
+          OutcomeValue(false, "Windows MIDI Services is not installed."));
+      return;
+    }
+    RunInBackground(Operation::kRelease, call.arguments(), std::move(result));
   } else if (method == "forget") {
     RunInBackground(Operation::kUnpair, call.arguments(), std::move(result));
   } else if (method == "openBluetoothSettings") {
@@ -125,8 +144,13 @@ void ConnectionChannel::RunInBackground(
     return;
   }
 
+  auto cancel = std::make_shared<std::atomic<bool>>(false);
+  if (operation == Operation::kConnect) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    connect_cancel_ = cancel;
+  }
   auto* work = new WorkItem{weak_from_this(), operation, *address, timeout_ms,
-                            std::move(result)};
+                            cancel, std::move(result)};
   if (!::QueueUserWorkItem(&ConnectionChannel::WorkerProc, work,
                            WT_EXECUTEDEFAULT)) {
     Result failed = std::move(work->result);
@@ -137,10 +161,24 @@ void ConnectionChannel::RunInBackground(
 
 DWORD WINAPI ConnectionChannel::WorkerProc(LPVOID param) {
   std::unique_ptr<WorkItem> work(static_cast<WorkItem*>(param));
-  ConnectionOutcome outcome = work->operation == Operation::kPair
-                                  ? PairBleDevice(work->address,
-                                                  work->timeout_ms)
-                                  : UnpairBleDevice(work->address);
+  ConnectionOutcome outcome;
+  switch (work->operation) {
+    case Operation::kConnect:
+      outcome = MidiServicesAvailable()
+                    ? ConnectWithMidiServices(work->address, work->timeout_ms,
+                                              *work->cancel)
+                    : PairBleDevice(work->address, work->timeout_ms);
+      break;
+    case Operation::kRelease:
+      outcome = ReleaseWithMidiServices(work->address);
+      break;
+    case Operation::kUnpair:
+      // Stop MIDI Services reconnecting it, so a later pairing does not take
+      // the Uhost back on its own.
+      if (MidiServicesAvailable()) MidiServicesDisconnect(work->address);
+      outcome = UnpairBleDevice(work->address);
+      break;
+  }
   if (auto channel = work->channel.lock()) {
     channel->EnqueueCompletion(std::move(work->result), std::move(outcome));
   }

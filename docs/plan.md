@@ -134,11 +134,11 @@ hardware:
 | Android | `openBluetoothDevice`, `MidiDevice` kept open by the app | own link only | `createBond` | hidden `removeBond`, else settings | Bluetooth settings |
 | iOS | Apple's picker | — (a paired Uhost stays connected; see Release below) | via the picker | — | `App-prefs:Bluetooth` |
 | macOS | Audio MIDI Setup Bluetooth window | — (a paired Uhost reconnects; see Release below) | via the window | — | Bluetooth settings, Audio MIDI Setup |
-| Windows | WinRT custom pairing, cancelled at the timeout; Windows MIDI Services then connects the paired Uhost on its own | — (spike: `midi bluetooth disconnect`) | as Connect | `UnpairAsync` | `ms-settings:bluetooth` |
+| Windows | WinRT custom pairing if not paired yet, then `midi bluetooth connect`; waits for the link and runs `disconnect` at the timeout | `midi bluetooth disconnect` (only with Windows MIDI Services installed) | inside Connect | `midi bluetooth disconnect`, then `UnpairAsync` | `ms-settings:bluetooth` |
 
 Not built yet: the Android `CompanionDeviceManager` association (Release on 17+, Forget on 16+), a
 foreground service if the Android link drops when the app goes away, Windows Connect/Release
-(old stack or Windows MIDI Services), and the Apple direct path. The spikes in
+on the old WinRT stack (without Windows MIDI Services), and the Apple direct path. The spikes in
 `docs/test-matrix.md` decide them.
 
 The handover then reads: the requester taps "Request keyboard"; the holder taps **Release**; the
@@ -285,8 +285,9 @@ docs/
 - **Windows MIDI Services Bluetooth transport** (preview in 2026, installed separately from
   Windows): once the Uhost is added there, Windows keeps the link open with no app using it and
   reconnects on its own after power cycles and restarts, so that PC takes the Uhost whenever it is
-  free. Detect it, say so in the status help, and offer Release through its `midi bluetooth
-  disconnect`. It also connects without pairing, unlike the old WinRT stack.
+  free, unless it is disabled there. Release runs `midi bluetooth disconnect`, which disables it
+  (kept across restarts) and keeps the pairing; Connect runs `midi bluetooth connect`, which
+  enables it again. A Uhost paired with an Apple device needs a Windows pairing first.
 - **Release on Apple** may not stick: the OS reconnects paired BLE MIDI devices on its own. If the
   phase 6 spike shows that, Forget (in settings) or turning off Bluetooth stays the only way.
 - **Connect races**: two devices tapping Connect at once; the first wins and the other's attempt
