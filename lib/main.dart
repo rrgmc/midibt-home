@@ -7,6 +7,7 @@ import 'app/host_shell.dart';
 import 'app/settings_store.dart';
 import 'app/status_controller.dart';
 import 'app/status_screen.dart';
+import 'app/update_controller.dart';
 import 'connect/connection_manager.dart';
 import 'connect/fake_connection_manager.dart';
 import 'core/app_settings.dart';
@@ -38,6 +39,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
   FakeHardwareRig? _fakeRig;
   FakeLanPeersRig? _fakePeersRig;
   late final StatusController _controller;
+  late final UpdateController _updates;
 
   @override
   void initState() {
@@ -55,6 +57,11 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
         forceEphemeralHostPort: true,
       );
       _fakePeersRig = FakeLanPeersRig(sync);
+      // No automatic check in fake runs; "Check now" in Settings still asks GitHub.
+      _updates = UpdateController(
+        store: InMemoryUpdateStateStore(),
+        autoCheck: false,
+      );
       _controller = StatusController(
         bleDetector: rig.ble,
         midiDetector: rig.midi,
@@ -72,6 +79,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
         ignoreAdapterOff: false,
       );
     } else {
+      _updates = UpdateController(store: SharedPreferencesUpdateStateStore());
       _controller = StatusController(
         bleDetector: FlutterBluePlusBleDetector(),
         midiDetector: FlutterMidiCommandDetector(),
@@ -90,6 +98,7 @@ class _MidiBatonAppState extends State<MidiBatonApp> {
       theme: buildAppTheme(),
       home: StatusScreen(
         controller: _controller,
+        updateController: _updates,
         fakeRig: _fakeRig,
         fakePeersRig: _fakePeersRig,
       ),
