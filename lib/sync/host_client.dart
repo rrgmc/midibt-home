@@ -115,7 +115,8 @@ class SyncHostClient {
   }
 
   /// Sends a `request_keyboard` message to the host (for forwarding to holder).
-  void sendRequestKeyboard() {
+  /// With [take], a holder that allows it releases the Uhost by itself.
+  void sendRequestKeyboard({bool take = false}) {
     final id = _identity;
     if (id == null || !_state.isConnected) return;
     _send(
@@ -123,6 +124,7 @@ class SyncHostClient {
         fromDeviceId: id.deviceId,
         fromDeviceName: id.name,
         at: _clock().toUtc(),
+        take: take,
       ),
     );
   }
@@ -270,6 +272,7 @@ class SyncHostClient {
             uhostAdvertSeenAt: latest.uhostAdvertSeenAt,
             btState: latest.btState,
             at: now,
+            releaseOnTake: latest.releaseOnTake,
           ),
         );
       }

@@ -7,6 +7,7 @@ import 'package:midibt_home/app/host_shell.dart';
 import 'package:midibt_home/app/settings_store.dart';
 import 'package:midibt_home/app/status_controller.dart';
 import 'package:midibt_home/app/status_screen.dart';
+import 'package:midibt_home/connect/fake_connection_manager.dart';
 import 'package:midibt_home/core/app_settings.dart';
 import 'package:midibt_home/core/handover.dart';
 import 'package:midibt_home/detect/fake_detectors.dart';
@@ -124,6 +125,16 @@ void main() {
       );
     });
 
+    test('requester steps for a take say the holder releases by itself', () {
+      expect(
+        requesterSteps(
+          holder: _device('PC', DeviceLinkKind.ble),
+          take: true,
+        ).first,
+        'PC releases the WIDI Uhost by itself, without asking.',
+      );
+    });
+
     test('requester steps name the holder and its link', () {
       expect(
         requesterSteps(holder: _device('iPad', DeviceLinkKind.ble)).first,
@@ -146,9 +157,17 @@ void main() {
     late NoopHostShell shell;
     late StatusController controller;
     late SyncHostClient peer;
+    late FakeConnectionManager manager;
 
-    Future<void> startHostWithPeer(FakeScenario localScenario) async {
+    Future<void> startHostWithPeer(
+      FakeScenario localScenario, {
+      bool releaseOnTake = false,
+    }) async {
       rig = FakeHardwareRig(initialScenario: localScenario);
+      manager = FakeConnectionManager(
+        rig: rig,
+        delay: const Duration(milliseconds: 10),
+      );
       sync = SyncCoordinator(
         announcer: NoopSyncAnnouncer(),
         discovery: NoopSyncDiscovery(),
@@ -160,15 +179,17 @@ void main() {
         bleDetector: rig.ble,
         midiDetector: rig.midi,
         settingsStore: InMemorySettingsStore(
-          const AppSettings(
+          AppSettings(
             deviceId: 'pc',
             deviceName: 'Studio PC',
             syncEnabled: true,
             hostMode: true,
+            releaseOnTake: releaseOnTake,
           ),
         ),
         syncCoordinator: sync,
         hostShell: shell,
+        connectionManager: manager,
         ignoreAdapterOff: false,
         enablePeriodicTimers: false,
       );
@@ -265,6 +286,86 @@ void main() {
         OutgoingRequestOutcome.nowFree,
       );
       expect(controller.outgoingRequest, isNull);
+    });
+
+    test('holder that allows it releases on a take request, unasked', () async {
+      await startHostWithPeer(
+        FakeScenario.uhostConnectedHere,
+        releaseOnTake: true,
+      );
+      await _waitUntil(
+        () => sync.state.latestSnapshot?.deviceById('pc')?.releaseOnTake == true,
+      );
+      final notice = controller.notices.first;
+
+      peer.sendRequestKeyboard(take: true);
+
+      expect(
+        await notice.timeout(const Duration(seconds: 5)),
+        'iPad took the keyboard. This device released the WIDI Uhost.',
+      );
+      expect(manager.calls, ['release']);
+      expect(controller.incomingRequest, isNull);
+      expect(shell.notifications.single.title, 'iPad took the keyboard');
+      await _waitUntil(
+        () => sync.state.latestSnapshot?.deviceById('pc')?.releaseOnTake == false,
+      );
+    });
+
+    test('holder that allows it still asks on an ordinary request', () async {
+      await startHostWithPeer(
+        FakeScenario.uhostConnectedHere,
+        releaseOnTake: true,
+      );
+      await _waitUntil(() => sync.state.latestSnapshot?.holder == 'pc');
+
+      peer.sendRequestKeyboard();
+      await _waitUntil(() => controller.incomingRequest != null);
+      expect(manager.calls, isEmpty);
+    });
+
+    test('holder that does not allow it treats a take as a request', () async {
+      await startHostWithPeer(FakeScenario.uhostConnectedHere);
+      await _waitUntil(() => sync.state.latestSnapshot?.holder == 'pc');
+      expect(
+        sync.state.latestSnapshot?.deviceById('pc')?.releaseOnTake,
+        isFalse,
+      );
+
+      peer.sendRequestKeyboard(take: true);
+      await _waitUntil(() => controller.incomingRequest != null);
+      expect(manager.calls, isEmpty);
+      expect(shell.notifications.single.title, 'iPad wants the keyboard');
+    });
+
+    test('requester can take only from a holder that allows it', () async {
+      await startHostWithPeer(FakeScenario.takenOrOff);
+      final peerRequests = <RequestKeyboardMessage>[];
+      final sub = peer.keyboardRequests.listen(peerRequests.add);
+      addTearDown(sub.cancel);
+
+      StatusMessage holding({required bool releaseOnTake}) => StatusMessage(
+        deviceId: 'ipad',
+        link: DeviceLinkKind.ble,
+        budproActive: false,
+        btState: 'on',
+        at: DateTime.now().toUtc(),
+        releaseOnTake: releaseOnTake,
+      );
+
+      peer.updateLocalStatus(holding(releaseOnTake: false));
+      await _waitUntil(() => controller.canRequestKeyboard);
+      expect(controller.canTakeKeyboard, isFalse);
+      expect(controller.takeKeyboard(), isFalse);
+
+      peer.updateLocalStatus(holding(releaseOnTake: true));
+      await _waitUntil(() => controller.canTakeKeyboard);
+      expect(controller.takeKeyboard(), isTrue);
+      expect(controller.outgoingRequest!.take, isTrue);
+
+      await _waitUntil(() => peerRequests.isNotEmpty);
+      expect(peerRequests.single.take, isTrue);
+      expect(peerRequests.single.fromDeviceId, 'pc');
     });
   });
 
@@ -391,6 +492,40 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Request sent'), findsOneWidget);
+    });
+
+    testWidgets('requester can Take from a holder that allows it', (
+      tester,
+    ) async {
+      final (controller, peer) = await pumpWithPeer(
+        tester,
+        FakeScenario.takenOrOff,
+      );
+      await tester.runAsync(() async {
+        peer.updateLocalStatus(
+          StatusMessage(
+            deviceId: 'ipad',
+            link: DeviceLinkKind.ble,
+            budproActive: false,
+            btState: 'on',
+            at: DateTime.now().toUtc(),
+            releaseOnTake: true,
+          ),
+        );
+        await _waitUntil(() => controller.canTakeKeyboard);
+      });
+      await tester.pump();
+
+      expect(find.text('Request keyboard from iPad'), findsOneWidget);
+      await tester.tap(find.text('Take keyboard from iPad'));
+      await tester.pump();
+
+      expect(find.textContaining('Taking it from iPad'), findsOneWidget);
+      expect(
+        find.text('iPad releases the WIDI Uhost by itself, without asking.'),
+        findsOneWidget,
+      );
+      expect(find.text('Take sent'), findsOneWidget);
     });
   });
 }

@@ -79,6 +79,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const _kSyncPort = 'midibt.sync_port';
   static const _kManualHostAddress = 'midibt.manual_host_address';
   static const _kCloseToTray = 'midibt.close_to_tray';
+  static const _kReleaseOnTake = 'midibt.release_on_take';
 
   Future<String> _defaultDeviceName() async {
     if (kIsWeb) return 'Web browser';
@@ -129,6 +130,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     final syncPort = prefs.getInt(_kSyncPort);
     final manualHost = prefs.getString(_kManualHostAddress);
     final closeToTray = prefs.getBool(_kCloseToTray);
+    final releaseOnTake = prefs.getBool(_kReleaseOnTake);
 
     final resolvedName =
         sanitizeDefaultHostname(storedName) ?? await _defaultDeviceName();
@@ -153,6 +155,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
           ? manualHost.trim()
           : null,
       closeToTray: closeToTray ?? true,
+      releaseOnTake: releaseOnTake ?? false,
     );
   }
 
@@ -178,6 +181,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
     await prefs.setBool(_kHostMode, settings.hostMode);
     await prefs.setInt(_kSyncPort, settings.syncPort);
     await prefs.setBool(_kCloseToTray, settings.closeToTray);
+    await prefs.setBool(_kReleaseOnTake, settings.releaseOnTake);
     if (settings.manualHostAddress == null ||
         settings.manualHostAddress!.trim().isEmpty) {
       await prefs.remove(_kManualHostAddress);

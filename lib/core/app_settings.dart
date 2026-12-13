@@ -14,6 +14,7 @@ class AppSettings {
     this.syncPort = kDefaultSyncPort,
     this.manualHostAddress,
     this.closeToTray = true,
+    this.releaseOnTake = false,
   });
 
   final String deviceId;
@@ -30,6 +31,12 @@ class AppSettings {
   /// and the request prompts keep running.
   final bool closeToTray;
 
+  /// When another device taps Take keyboard, this device releases the Uhost
+  /// without asking, where it can release it (Windows with Windows MIDI
+  /// Services, Android for a link this app opened). Off by default: it lets a
+  /// LAN message drop this device's link.
+  final bool releaseOnTake;
+
   AppSettings copyWith({
     String? deviceId,
     String? deviceName,
@@ -43,6 +50,7 @@ class AppSettings {
     String? manualHostAddress,
     bool clearManualHostAddress = false,
     bool? closeToTray,
+    bool? releaseOnTake,
   }) {
     return AppSettings(
       deviceId: deviceId ?? this.deviceId,
@@ -59,6 +67,7 @@ class AppSettings {
           ? null
           : (manualHostAddress ?? this.manualHostAddress),
       closeToTray: closeToTray ?? this.closeToTray,
+      releaseOnTake: releaseOnTake ?? this.releaseOnTake,
     );
   }
 
@@ -75,7 +84,8 @@ class AppSettings {
         other.hostMode == hostMode &&
         other.syncPort == syncPort &&
         other.manualHostAddress == manualHostAddress &&
-        other.closeToTray == closeToTray;
+        other.closeToTray == closeToTray &&
+        other.releaseOnTake == releaseOnTake;
   }
 
   @override
@@ -90,5 +100,6 @@ class AppSettings {
     syncPort,
     manualHostAddress,
     closeToTray,
+    releaseOnTake,
   );
 }

@@ -36,6 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _syncEnabled;
   late bool _hostMode;
   late bool _closeToTray;
+  late bool _releaseOnTake;
   late bool _startAtLogin;
   String? _rememberedUhostId;
   bool _saving = false;
@@ -59,6 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _syncEnabled = widget.initialSettings.syncEnabled;
     _hostMode = widget.initialSettings.hostMode;
     _closeToTray = widget.initialSettings.closeToTray;
+    _releaseOnTake = widget.initialSettings.releaseOnTake;
     _startAtLogin = widget.initialStartAtLogin;
     _rememberedUhostId = widget.initialSettings.rememberedUhostRemoteId;
   }
@@ -97,6 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       manualHostAddress: manualHost.isEmpty ? null : manualHost,
       clearManualHostAddress: manualHost.isEmpty,
       closeToTray: _closeToTray,
+      releaseOnTake: _releaseOnTake,
     );
     await widget.onSave(next);
     if (widget.showTrayOptions &&
@@ -194,6 +197,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _hostMode,
             onChanged: _syncEnabled
                 ? (value) => setState(() => _hostMode = value)
+                : null,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Let other devices take the keyboard'),
+            subtitle: const Text(
+              'When another device taps Take keyboard, this device releases '
+              'the WIDI Uhost at once, without asking. Only where this app can '
+              'release it: Windows with Windows MIDI Services, and Android for '
+              'a link this app connected.',
+            ),
+            value: _releaseOnTake,
+            onChanged: _syncEnabled
+                ? (value) => setState(() => _releaseOnTake = value)
                 : null,
           ),
           const SizedBox(height: 12),

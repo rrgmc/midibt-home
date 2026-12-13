@@ -247,6 +247,7 @@ class SyncCoordinator extends ChangeNotifier {
     required String deviceId,
     required DerivedStatus local,
     required BleSnapshot ble,
+    bool releaseOnTake = false,
   }) {
     if (_disposed || deviceId.isEmpty) return;
 
@@ -274,6 +275,7 @@ class SyncCoordinator extends ChangeNotifier {
       budproActive: budproActive,
       uhostAdvertSeenAt: advertSeenAt,
       btState: btState,
+      releaseOnTake: releaseOnTake,
     );
     if (key == _lastSentStatus) return;
     _lastSentStatus = key;
@@ -286,14 +288,16 @@ class SyncCoordinator extends ChangeNotifier {
         uhostAdvertSeenAt: advertSeenAt,
         btState: btState,
         at: _clock().toUtc(),
+        releaseOnTake: releaseOnTake,
       ),
     );
   }
 
   /// Sends a `request_keyboard` message to the current holder via the host.
-  void sendRequestKeyboard() {
+  /// With [take], a holder that allows it releases the Uhost by itself.
+  void sendRequestKeyboard({bool take = false}) {
     if (_disposed) return;
-    _client.sendRequestKeyboard();
+    _client.sendRequestKeyboard(take: take);
   }
 
   void _onClientStateChanged(SyncClientState clientState) {
@@ -405,6 +409,7 @@ class _SentStatusKey {
     required this.budproActive,
     required this.uhostAdvertSeenAt,
     required this.btState,
+    required this.releaseOnTake,
   });
 
   final String deviceId;
@@ -412,6 +417,7 @@ class _SentStatusKey {
   final bool budproActive;
   final DateTime? uhostAdvertSeenAt;
   final String btState;
+  final bool releaseOnTake;
 
   @override
   bool operator ==(Object other) {
@@ -421,12 +427,19 @@ class _SentStatusKey {
         other.link == link &&
         other.budproActive == budproActive &&
         other.uhostAdvertSeenAt == uhostAdvertSeenAt &&
-        other.btState == btState;
+        other.btState == btState &&
+        other.releaseOnTake == releaseOnTake;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(deviceId, link, budproActive, uhostAdvertSeenAt, btState);
+  int get hashCode => Object.hash(
+    deviceId,
+    link,
+    budproActive,
+    uhostAdvertSeenAt,
+    btState,
+    releaseOnTake,
+  );
 }
 
 /// Simulated remote LAN peer preset for `--fake` mode.
@@ -460,9 +473,10 @@ class FakeLanPeersRig {
 
   bool isActive(FakeLanPeerPreset preset) => _active.containsKey(preset);
 
-  /// Makes [preset] send a `request_keyboard` to the current holder.
-  void requestFrom(FakeLanPeerPreset preset) {
-    _active[preset]?.sendRequestKeyboard();
+  /// Makes [preset] send a `request_keyboard` to the current holder; with
+  /// [take], a take request.
+  void requestFrom(FakeLanPeerPreset preset, {bool take = false}) {
+    _active[preset]?.sendRequestKeyboard(take: take);
   }
 
   Future<void> toggle(FakeLanPeerPreset preset) async {

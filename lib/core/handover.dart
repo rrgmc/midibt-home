@@ -94,20 +94,28 @@ List<String> _bleReleaseSteps(String platform) {
 /// the holder is not known.
 ///
 /// With [canConnect], this device can connect itself (the Connect button).
+/// With [take], the holder releases by itself (a take request).
 List<String> requesterSteps({
   required DeviceSyncSnapshot? holder,
   bool canConnect = false,
+  bool take = false,
 }) {
   final name = holder?.name ?? 'the device that holds it';
   final String ask;
-  switch (holder?.link) {
-    case DeviceLinkKind.budpro:
-      ask = 'Ask $name to unplug its WIDI Bud Pro.';
-    case DeviceLinkKind.ble:
-      ask = 'Ask $name to turn off Bluetooth or disconnect in its music app.';
-    case DeviceLinkKind.none:
-    case null:
-      ask = 'Ask $name to release the WIDI Uhost.';
+  if (take) {
+    ask =
+        '${holder?.name ?? 'The device that holds it'} releases the WIDI '
+        'Uhost by itself, without asking.';
+  } else {
+    switch (holder?.link) {
+      case DeviceLinkKind.budpro:
+        ask = 'Ask $name to unplug its WIDI Bud Pro.';
+      case DeviceLinkKind.ble:
+        ask = 'Ask $name to turn off Bluetooth or disconnect in its music app.';
+      case DeviceLinkKind.none:
+      case null:
+        ask = 'Ask $name to release the WIDI Uhost.';
+    }
   }
   return [
     ask,
@@ -136,9 +144,13 @@ class OutgoingKeyboardRequest {
   const OutgoingKeyboardRequest({
     required this.sentAt,
     required this.holderNames,
+    this.take = false,
   });
 
   final DateTime sentAt;
+
+  /// A take request: the holder releases without asking its user.
+  final bool take;
 
   /// Names of the holder(s) the host forwards the request to.
   final List<String> holderNames;

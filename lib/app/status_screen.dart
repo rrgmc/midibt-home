@@ -35,6 +35,7 @@ class StatusScreen extends StatefulWidget {
 class _StatusScreenState extends State<StatusScreen>
     with WidgetsBindingObserver {
   StreamSubscription<OutgoingRequestOutcome>? _outcomeSub;
+  StreamSubscription<String>? _noticeSub;
   List<String> _lastAskedHolders = const [];
 
   @override
@@ -43,6 +44,7 @@ class _StatusScreenState extends State<StatusScreen>
     WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_onControllerChanged);
     _outcomeSub = widget.controller.outgoingOutcomes.listen(_onOutcome);
+    _noticeSub = widget.controller.notices.listen(_onNotice);
     unawaited(widget.controller.start());
   }
 
@@ -73,8 +75,21 @@ class _StatusScreenState extends State<StatusScreen>
     );
   }
 
+  void _onNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 8)),
+    );
+  }
+
   void _requestKeyboard() {
     if (widget.controller.requestKeyboard()) {
+      _lastAskedHolders = widget.controller.outgoingRequest!.holderNames;
+    }
+  }
+
+  void _takeKeyboard() {
+    if (widget.controller.takeKeyboard()) {
       _lastAskedHolders = widget.controller.outgoingRequest!.holderNames;
     }
   }
@@ -213,6 +228,7 @@ class _StatusScreenState extends State<StatusScreen>
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onControllerChanged);
     unawaited(_outcomeSub?.cancel());
+    unawaited(_noticeSub?.cancel());
     unawaited(widget.fakePeersRig?.dispose());
     widget.fakeRig?.dispose();
     widget.controller.dispose();
@@ -504,24 +520,57 @@ class _StatusScreenState extends State<StatusScreen>
     );
   }
 
+  /// "Request keyboard", plus "Take keyboard" (first) when the holder
+  /// releases by itself on a take request.
   Widget _buildRequestButton(_StatusVisuals visuals) {
     final controller = widget.controller;
-    final pending = controller.outgoingRequest != null;
+    final pending = controller.outgoingRequest;
     final coolingDown = controller.requestCoolingDown;
+    final canTake = controller.canTakeKeyboard;
     final holders = controller.remoteHolders.map((d) => d.name).join(' and ');
-    final String label;
-    if (coolingDown) {
-      label = 'Request sent';
-    } else if (pending) {
-      label = 'Ask $holders again';
+    final String requestLabel;
+    if (coolingDown && pending?.take != true) {
+      requestLabel = 'Request sent';
+    } else if (pending != null && !pending.take) {
+      requestLabel = 'Ask $holders again';
     } else {
-      label = 'Request keyboard from $holders';
+      requestLabel = 'Request keyboard from $holders';
     }
-    return FilledButton.icon(
-      style: FilledButton.styleFrom(backgroundColor: visuals.accent),
-      onPressed: coolingDown ? null : _requestKeyboard,
-      icon: Icon(coolingDown ? Icons.check : Icons.front_hand_outlined),
-      label: Text(label),
+    final requestIcon = Icon(
+      coolingDown && pending?.take != true
+          ? Icons.check
+          : Icons.front_hand_outlined,
+    );
+    final onRequest = coolingDown ? null : _requestKeyboard;
+    if (!canTake) {
+      return FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: visuals.accent),
+        onPressed: onRequest,
+        icon: requestIcon,
+        label: Text(requestLabel),
+      );
+    }
+    final takeSent = coolingDown && pending?.take == true;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: visuals.accent),
+          onPressed: coolingDown ? null : _takeKeyboard,
+          icon: Icon(takeSent ? Icons.check : Icons.bolt),
+          label: Text(takeSent ? 'Take sent' : 'Take keyboard from $holders'),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: visuals.foreground,
+            side: BorderSide(color: visuals.accent),
+          ),
+          onPressed: onRequest,
+          icon: requestIcon,
+          label: Text(requestLabel),
+        ),
+      ],
     );
   }
 
@@ -633,6 +682,7 @@ class _StatusScreenState extends State<StatusScreen>
         canConnect: widget.controller.connectionManager.support.supports(
           ConnectionAction.connect,
         ),
+        take: request.take,
       ),
       kUhostButtonFallback,
     ];
@@ -652,7 +702,10 @@ class _StatusScreenState extends State<StatusScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Asked $names at ${_fmtHourMinute(request.sentAt)}',
+                    request.take
+                        ? 'Taking it from $names '
+                              '(${_fmtHourMinute(request.sentAt)})'
+                        : 'Asked $names at ${_fmtHourMinute(request.sentAt)}',
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -967,6 +1020,17 @@ class _StatusScreenState extends State<StatusScreen>
               label: const Text('MacBook asks for the keyboard'),
               onPressed: peersRig.isActive(FakeLanPeerPreset.macbookFree)
                   ? () => peersRig.requestFrom(FakeLanPeerPreset.macbookFree)
+                  : null,
+            ),
+            const SizedBox(height: 4),
+            ActionChip(
+              avatar: const Icon(Icons.bolt, size: 18),
+              label: const Text('MacBook takes the keyboard'),
+              onPressed: peersRig.isActive(FakeLanPeerPreset.macbookFree)
+                  ? () => peersRig.requestFrom(
+                      FakeLanPeerPreset.macbookFree,
+                      take: true,
+                    )
                   : null,
             ),
             const SizedBox(height: 4),
