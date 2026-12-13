@@ -1,1 +1,0 @@
-- iOS and iPadOS: a Bluetooth settings button opens Settings › Bluetooth. Forget the WIDI Uhost there when it stays connected after Release.
