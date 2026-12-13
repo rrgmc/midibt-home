@@ -134,7 +134,7 @@ hardware:
 | Android | `openBluetoothDevice`, `MidiDevice` kept open by the app | own link only | `createBond` | hidden `removeBond`, else settings | Bluetooth settings |
 | iOS | Apple's picker | — (a paired Uhost stays connected; see Release below) | via the picker | — | `App-prefs:Bluetooth` |
 | macOS | Audio MIDI Setup Bluetooth window | — (a paired Uhost reconnects; see Release below) | via the window | — | Bluetooth settings, Audio MIDI Setup |
-| Windows | — (spike) | — (spike) | WinRT custom pairing | `UnpairAsync` | `ms-settings:bluetooth` |
+| Windows | WinRT custom pairing, cancelled at the timeout; Windows MIDI Services then connects the paired Uhost on its own | — (spike: `midi bluetooth disconnect`) | as Connect | `UnpairAsync` | `ms-settings:bluetooth` |
 
 Not built yet: the Android `CompanionDeviceManager` association (Release on 17+, Forget on 16+), a
 foreground service if the Android link drops when the app goes away, Windows Connect/Release

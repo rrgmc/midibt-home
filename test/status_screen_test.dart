@@ -222,7 +222,8 @@ void main() {
 
     final connect = find.byKey(const ValueKey('connection-connect'));
     expect(connect, findsOneWidget);
-    expect(find.textContaining('Tap Connect to take it'), findsOneWidget);
+    // The wording depends on the host OS the test runs on.
+    expect(find.textContaining('Tap Connect'), findsOneWidget);
     expect(find.byKey(const ValueKey('connection-release')), findsNothing);
     await tester.tap(connect);
     await tester.pumpAndSettle();

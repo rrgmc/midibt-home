@@ -273,6 +273,7 @@ class StatusController extends ChangeNotifier {
       link: localLink,
       platform: _platformName,
       canRelease: connectionActions.contains(ConnectionAction.release),
+      canForget: connectionActions.contains(ConnectionAction.forget),
     );
     unawaited(
       hostShell

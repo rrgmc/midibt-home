@@ -114,19 +114,28 @@ const String _kForcePeripheralFallback =
 ///
 /// [platform] is `Platform.operatingSystem`. On iOS and macOS the Uhost asks
 /// to pair when it connects, and the OS then takes a paired Uhost back
-/// whenever it is free, until it is forgotten in Bluetooth settings.
+/// whenever it is free, until it is forgotten in Bluetooth settings. On
+/// Windows, Connect pairs the Uhost and Windows MIDI Services then connects it,
+/// and takes it back whenever it is free, until Forget.
 String connectionHelpText(
   DerivedStatus status,
   List<ConnectionAction> actions, {
   String platform = '',
 }) {
-  final apple = const {'ios', 'macos'}.contains(platform.toLowerCase());
+  final os = platform.toLowerCase();
+  final apple = os == 'ios' || os == 'macos';
+  final windows = os == 'windows';
   switch (status.kind) {
     case LocalStatusKind.heldByThisDeviceBle:
       if (actions.contains(ConnectionAction.release)) {
         return 'Tap Release so another device can connect. If the Uhost does '
             'not stay free, turn off Bluetooth on this device. '
             '$_kForcePeripheralFallback';
+      }
+      if (windows && actions.contains(ConnectionAction.forget)) {
+        return 'Tap Forget so another device can connect: this PC drops the '
+            'link and the pairing, and stops taking the Uhost back. Or turn '
+            'off Bluetooth. $_kForcePeripheralFallback';
       }
       if (actions.contains(ConnectionAction.forget)) {
         return 'Tap Forget (this device drops the link and the pairing; pair '
@@ -145,6 +154,11 @@ String connectionHelpText(
         return 'Tap Connect, pick the WIDI Uhost and accept the pairing '
             'request. This device then takes it back whenever it is free, '
             'until you forget it in Bluetooth settings.';
+      }
+      if (windows && actions.contains(ConnectionAction.connect)) {
+        return 'Tap Connect right after the other device lets go: this PC '
+            'pairs the WIDI Uhost and Windows MIDI Services connects it. The '
+            'PC then takes it back whenever it is free, until you tap Forget.';
       }
       if (actions.contains(ConnectionAction.connect)) {
         return 'Tap Connect to take it on this device, or connect from any '

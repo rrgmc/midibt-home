@@ -94,6 +94,26 @@ void main() {
       );
     });
 
+    test('a holder with Forget but no Release is told to tap Forget', () {
+      expect(
+        holderReleaseSteps(
+          link: DeviceLinkKind.ble,
+          platform: 'windows',
+          canForget: true,
+        ).first,
+        startsWith('Tap Forget'),
+      );
+      expect(
+        holderReleaseSteps(
+          link: DeviceLinkKind.ble,
+          platform: 'android',
+          canRelease: true,
+          canForget: true,
+        ).first,
+        'Tap Release.',
+      );
+    });
+
     test('requester steps say to tap Connect when this device can', () {
       expect(
         requesterSteps(

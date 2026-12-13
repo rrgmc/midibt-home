@@ -187,6 +187,25 @@ void main() {
       );
     });
 
+    test('Windows: Connect pairs; Forget stops the PC taking it back', () {
+      expect(
+        connectionHelpText(
+          status(LocalStatusKind.free),
+          [ConnectionAction.connect, ConnectionAction.forget],
+          platform: 'windows',
+        ),
+        contains('Windows MIDI Services connects it'),
+      );
+      expect(
+        connectionHelpText(
+          status(LocalStatusKind.heldByThisDeviceBle),
+          [ConnectionAction.forget, ConnectionAction.openBluetoothSettings],
+          platform: 'windows',
+        ),
+        startsWith('Tap Forget so another device can connect'),
+      );
+    });
+
     test('without buttons, the manual steps stay', () {
       for (final kind in LocalStatusKind.values) {
         expect(connectionHelpText(status(kind), const []), 'manual steps');

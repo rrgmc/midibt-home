@@ -17,17 +17,26 @@ const String kUhostButtonFallback =
 ///
 /// [link] is how this device holds it; [platform] is
 /// `Platform.operatingSystem` of this device. With [canRelease], this device
-/// shows the Release button, which comes first.
+/// shows the Release button, which comes first; else with [canForget], the
+/// Forget button (Windows, where only unpairing frees the Uhost).
 List<String> holderReleaseSteps({
   required DeviceLinkKind link,
   required String platform,
   bool canRelease = false,
+  bool canForget = false,
 }) {
   if (canRelease && link != DeviceLinkKind.budpro) {
     return const [
       'Tap Release.',
       'If the other device does not see the Uhost as free, turn off Bluetooth '
           'on this device.',
+    ];
+  }
+  if (canForget && link != DeviceLinkKind.budpro) {
+    return const [
+      'Tap Forget: this device drops the link and the pairing, and stops '
+          'taking the Uhost back.',
+      'Or turn off Bluetooth on this device.',
     ];
   }
   switch (link) {

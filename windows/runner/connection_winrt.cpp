@@ -1,6 +1,7 @@
 #include "connection_winrt.h"
 
 #include <cctype>
+#include <chrono>
 
 #include <windows.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
@@ -11,11 +12,15 @@
 namespace {
 
 using winrt::Windows::Devices::Bluetooth::BluetoothLEDevice;
+using winrt::Windows::Foundation::AsyncStatus;
 using winrt::Windows::Devices::Enumeration::DevicePairingKinds;
 using winrt::Windows::Devices::Enumeration::DevicePairingRequestedEventArgs;
 using winrt::Windows::Devices::Enumeration::DevicePairingResultStatus;
 using winrt::Windows::Devices::Enumeration::DeviceUnpairingResultStatus;
 using winrt::Windows::Devices::Enumeration::DeviceInformationCustomPairing;
+
+constexpr char kConnectsOnItsOwn[] =
+    "Already paired: Windows MIDI Services connects it when it is free.";
 
 struct MtaApartmentGuard {
   bool initialized = false;
@@ -112,7 +117,7 @@ std::optional<uint64_t> ParseBluetoothAddress(const std::string& remote_id) {
   return value;
 }
 
-ConnectionOutcome PairBleDevice(uint64_t address) {
+ConnectionOutcome PairBleDevice(uint64_t address, uint32_t timeout_ms) {
   try {
     MtaApartmentGuard apartment;
     BluetoothLEDevice device =
@@ -123,7 +128,7 @@ ConnectionOutcome PairBleDevice(uint64_t address) {
     auto pairing = device.DeviceInformation().Pairing();
     if (pairing.IsPaired()) {
       device.Close();
-      return Ok("Already paired.");
+      return Ok(kConnectsOnItsOwn);
     }
     if (!pairing.CanPair()) {
       device.Close();
@@ -134,20 +139,34 @@ ConnectionOutcome PairBleDevice(uint64_t address) {
     const auto token = custom.PairingRequested(
         [](const DeviceInformationCustomPairing&,
            const DevicePairingRequestedEventArgs& args) { args.Accept(); });
-    const auto result = custom.PairAsync(DevicePairingKinds::ConfirmOnly).get();
+    auto operation = custom.PairAsync(DevicePairingKinds::ConfirmOnly);
+    // A pending pairing would take the Uhost later from the device the user
+    // meant to give it to: cancel it at the timeout.
+    if (operation.wait_for(std::chrono::milliseconds(timeout_ms)) !=
+        AsyncStatus::Completed) {
+      operation.Cancel();
+      custom.PairingRequested(token);
+      device.Close();
+      return Failed(
+          "The WIDI Uhost did not answer in time. Is it still free?");
+    }
+    const auto result = operation.GetResults();
     custom.PairingRequested(token);
     device.Close();
 
     switch (result.Status()) {
       case DevicePairingResultStatus::Paired:
-        return Ok("Paired.");
+        return Ok(
+            "Paired. Windows MIDI Services connects it in a few seconds.");
       case DevicePairingResultStatus::AlreadyPaired:
-        return Ok("Already paired.");
+        return Ok(kConnectsOnItsOwn);
       default:
+        // Seen: the Uhost accepted a new pairing 3 s after another device
+        // let go, and refused it (Failed) after 20 s.
         return Failed(std::string("Windows: ") +
                       PairingStatusName(result.Status()) + " (status " +
                       std::to_string(static_cast<int>(result.Status())) +
-                      ").");
+                      "). Try again right after the other device lets go.");
     }
   } catch (const winrt::hresult_error& e) {
     return FromError(e);
