@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-13
+
+### Added
+
+- iOS and iPadOS: a Bluetooth settings button opens Settings › Bluetooth. Forget the WIDI Uhost there when it stays connected after Release.
+
+### Changed
+
+- iPad, iPhone and Mac: the help for a free Uhost says Connect pairs it, and that the device then
+  takes it back whenever it is free until you forget it in Bluetooth settings.
+- Windows: Pair is now Connect. It pairs the WIDI Uhost, Windows MIDI Services then connects it, and
+  the attempt is cancelled after 15 s. The help says the PC takes the Uhost back whenever it is free
+  until you tap Forget, and a keyboard request on the PC offers Forget.
+
+### Removed
+
+- iOS and iPadOS: the Release button is gone. It could not free the WIDI Uhost, because iPadOS keeps a paired Uhost connected. Use Bluetooth settings to forget it instead.
+- macOS: the Release button is gone. It could not free the WIDI Uhost, because macOS reconnects a paired Uhost within seconds. Use Bluetooth settings to forget it instead.
+
+### Fixed
+
+- The "How to free it" help and the request card name the Connect, Release and Forget buttons when this device shows them, instead of only the manual steps.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

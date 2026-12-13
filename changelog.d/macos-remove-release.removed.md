@@ -1,1 +1,0 @@
-- macOS: the Release button is gone. It could not free the WIDI Uhost, because macOS reconnects a paired Uhost within seconds. Use Bluetooth settings to forget it instead.
