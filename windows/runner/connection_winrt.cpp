@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <chrono>
+#include <thread>
 
 #include <windows.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
@@ -9,8 +10,11 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/base.h>
 
+#include "connection_midi_services.h"
+
 namespace {
 
+using winrt::Windows::Devices::Bluetooth::BluetoothConnectionStatus;
 using winrt::Windows::Devices::Bluetooth::BluetoothLEDevice;
 using winrt::Windows::Foundation::AsyncStatus;
 using winrt::Windows::Devices::Enumeration::DevicePairingKinds;
@@ -96,6 +100,42 @@ const char* PairingStatusName(DevicePairingResultStatus status) {
     default:
       return "unknown";
   }
+}
+
+enum class LinkWait { kReached, kTimedOut, kCancelled, kNotInRange };
+
+// Waits until this PC's link to the BLE device at |address| is up
+// (|connected|) or down. Reading the status does not connect. Call inside an
+// MTA apartment.
+LinkWait WaitForLink(uint64_t address, bool connected,
+                     std::chrono::steady_clock::time_point deadline,
+                     const std::atomic<bool>* cancel) {
+  BluetoothLEDevice device =
+      BluetoothLEDevice::FromBluetoothAddressAsync(address).get();
+  if (!device) return LinkWait::kNotInRange;
+  const auto wanted = connected ? BluetoothConnectionStatus::Connected
+                                : BluetoothConnectionStatus::Disconnected;
+  LinkWait result = LinkWait::kTimedOut;
+  while (true) {
+    if (device.ConnectionStatus() == wanted) {
+      result = LinkWait::kReached;
+      break;
+    }
+    if (cancel != nullptr && cancel->load()) {
+      result = LinkWait::kCancelled;
+      break;
+    }
+    if (std::chrono::steady_clock::now() >= deadline) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(250));
+  }
+  device.Close();
+  return result;
+}
+
+uint32_t RemainingMs(std::chrono::steady_clock::time_point deadline) {
+  const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+      deadline - std::chrono::steady_clock::now());
+  return left.count() > 0 ? static_cast<uint32_t>(left.count()) : 0;
 }
 
 }  // namespace
@@ -200,6 +240,71 @@ ConnectionOutcome UnpairBleDevice(uint64_t address) {
                       std::to_string(static_cast<int>(result.Status())) +
                       ").");
     }
+  } catch (const winrt::hresult_error& e) {
+    return FromError(e);
+  } catch (const std::exception& e) {
+    return Failed(e.what());
+  }
+}
+
+ConnectionOutcome ConnectWithMidiServices(uint64_t address,
+                                          uint32_t timeout_ms,
+                                          const std::atomic<bool>& cancel) {
+  const auto deadline = std::chrono::steady_clock::now() +
+                        std::chrono::milliseconds(timeout_ms);
+  try {
+    // The Uhost asks to pair, and MIDI Services waits for a pairing before it
+    // connects a device that is paired elsewhere.
+    ConnectionOutcome paired = PairBleDevice(address, timeout_ms);
+    if (!paired.ok) return paired;
+    if (cancel.load() || RemainingMs(deadline) == 0) {
+      return Failed("Connect was cancelled.");
+    }
+
+    ConnectionOutcome started = MidiServicesConnect(address);
+    if (!started.ok) return started;
+
+    MtaApartmentGuard apartment;
+    const LinkWait wait = WaitForLink(address, true, deadline, &cancel);
+    if (wait == LinkWait::kReached) {
+      return Ok("Connected. Windows MIDI Services keeps it until you tap "
+                "Release.");
+    }
+    // A connect left enabled would take the Uhost later from the device the
+    // user meant to give it to.
+    MidiServicesDisconnect(address);
+    switch (wait) {
+      case LinkWait::kCancelled:
+        return Failed("Connect was cancelled.");
+      case LinkWait::kNotInRange:
+        return Failed("The WIDI Uhost is not in range.");
+      default:
+        return Failed(
+            "The WIDI Uhost did not answer in time. Is it still free?");
+    }
+  } catch (const winrt::hresult_error& e) {
+    MidiServicesDisconnect(address);
+    return FromError(e);
+  } catch (const std::exception& e) {
+    MidiServicesDisconnect(address);
+    return Failed(e.what());
+  }
+}
+
+ConnectionOutcome ReleaseWithMidiServices(uint64_t address) {
+  ConnectionOutcome stopped = MidiServicesDisconnect(address);
+  if (!stopped.ok) return stopped;
+  try {
+    MtaApartmentGuard apartment;
+    const LinkWait wait = WaitForLink(
+        address, false,
+        std::chrono::steady_clock::now() + std::chrono::seconds(5), nullptr);
+    if (wait == LinkWait::kTimedOut) {
+      return Failed("Windows MIDI Services let go, but the link is still up. "
+                    "Another app may hold it: turn off Bluetooth.");
+    }
+    return Ok("Released. This PC leaves the WIDI Uhost alone until you tap "
+              "Connect.");
   } catch (const winrt::hresult_error& e) {
     return FromError(e);
   } catch (const std::exception& e) {

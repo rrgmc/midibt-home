@@ -169,40 +169,62 @@ void main() {
     test('Apple free: Connect pairs, and the OS takes it back', () {
       for (final platform in ['ios', 'macos']) {
         expect(
-          connectionHelpText(
-            status(LocalStatusKind.free),
-            [ConnectionAction.connect],
-            platform: platform,
-          ),
+          connectionHelpText(status(LocalStatusKind.free), [
+            ConnectionAction.connect,
+          ], platform: platform),
           contains('until you forget it'),
         );
       }
       expect(
-        connectionHelpText(
-          status(LocalStatusKind.free),
-          [ConnectionAction.connect],
-          platform: 'android',
-        ),
+        connectionHelpText(status(LocalStatusKind.free), [
+          ConnectionAction.connect,
+        ], platform: 'android'),
         startsWith('Tap Connect to take it'),
       );
     });
 
     test('Windows: Connect pairs; Forget stops the PC taking it back', () {
       expect(
+        connectionHelpText(status(LocalStatusKind.free), [
+          ConnectionAction.connect,
+          ConnectionAction.forget,
+        ], platform: 'windows'),
+        contains('Windows MIDI Services connects it'),
+      );
+      expect(
+        connectionHelpText(status(LocalStatusKind.heldByThisDeviceBle), [
+          ConnectionAction.forget,
+          ConnectionAction.openBluetoothSettings,
+        ], platform: 'windows'),
+        startsWith('Tap Forget so another device can connect'),
+      );
+    });
+
+    test('Windows with MIDI Services: Release, and Connect keeps it', () {
+      expect(
         connectionHelpText(
           status(LocalStatusKind.free),
           [ConnectionAction.connect, ConnectionAction.forget],
           platform: 'windows',
+          releaseSupported: true,
         ),
-        contains('Windows MIDI Services connects it'),
+        contains('until you tap Release'),
       );
       expect(
         connectionHelpText(
           status(LocalStatusKind.heldByThisDeviceBle),
-          [ConnectionAction.forget, ConnectionAction.openBluetoothSettings],
+          [
+            ConnectionAction.release,
+            ConnectionAction.forget,
+            ConnectionAction.openBluetoothSettings,
+          ],
           platform: 'windows',
+          releaseSupported: true,
         ),
-        startsWith('Tap Forget so another device can connect'),
+        allOf(
+          startsWith('Tap Release so another device can connect'),
+          contains('until you tap Connect'),
+        ),
       );
     });
 

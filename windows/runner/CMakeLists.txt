@@ -24,6 +24,7 @@ add_executable(${BINARY_NAME} WIN32
 # without altering the runner target's standard _HAS_EXCEPTIONS=0 setting.
 add_library(ble_system_devices_winrt STATIC
   "ble_system_devices_winrt.cpp"
+  "connection_midi_services.cpp"
   "connection_winrt.cpp"
 )
 # C++20: under C++17, C++/WinRT includes <experimental/coroutine>, which MSVC 14.5x rejects (STL1011).

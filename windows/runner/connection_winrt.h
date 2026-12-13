@@ -1,6 +1,7 @@
 #ifndef RUNNER_CONNECTION_WINRT_H_
 #define RUNNER_CONNECTION_WINRT_H_
 
+#include <atomic>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -25,5 +26,21 @@ ConnectionOutcome PairBleDevice(uint64_t address, uint32_t timeout_ms);
 // link. Runs only from a user's tap. Must be called from a non-STA worker
 // thread.
 ConnectionOutcome UnpairBleDevice(uint64_t address);
+
+// Connect through Windows MIDI Services (see connection_midi_services.h):
+// pairs the Uhost if this PC has not yet, runs `midi bluetooth connect`, and
+// waits for the link. If the link is not up after |timeout_ms|, or |cancel|
+// turns true, runs `midi bluetooth disconnect` so the PC does not take the
+// Uhost later. Runs only from a user's tap. Must be called from a non-STA
+// worker thread.
+ConnectionOutcome ConnectWithMidiServices(uint64_t address,
+                                          uint32_t timeout_ms,
+                                          const std::atomic<bool>& cancel);
+
+// Release through Windows MIDI Services: runs `midi bluetooth disconnect`,
+// which drops the link and stops the PC taking the Uhost back until the next
+// Connect, then waits for the link to go down. Runs only from a user's tap.
+// Must be called from a non-STA worker thread.
+ConnectionOutcome ReleaseWithMidiServices(uint64_t address);
 
 #endif  // RUNNER_CONNECTION_WINRT_H_
