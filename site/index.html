@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIDIBT Home: who has the keyboard?</title>
+<meta name="description" content="See which of your devices holds a shared Bluetooth LE MIDI interface (CME WIDI Uhost), and hand it over to another one. Free for Android, iOS, macOS and Windows.">
+<meta name="theme-color" content="#2a1578">
+<link rel="canonical" href="https://rrgmc.github.io/midibt-home/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MIDIBT Home: who has the keyboard?">
+<meta property="og:description" content="See which of your devices holds a shared Bluetooth LE MIDI interface, and hand it over to another one.">
+<meta property="og:url" content="https://rrgmc.github.io/midibt-home/">
+<meta property="og:image" content="https://rrgmc.github.io/midibt-home/screenshots/held-here.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero band">
+  <svg class="socket" viewBox="0 0 1024 1024" aria-hidden="true">
+    <mask id="pins" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <circle cx="512" cy="512" r="300" fill="#fff"/>
+      <g fill="#000">
+        <circle cx="272" cy="512" r="38"/><circle cx="342" cy="342" r="38"/>
+        <circle cx="512" cy="272" r="38"/><circle cx="682" cy="342" r="38"/>
+        <circle cx="752" cy="512" r="38"/>
+        <rect x="467" y="740" width="90" height="110" rx="18"/>
+      </g>
+    </mask>
+    <circle class="ring" cx="512" cy="512" r="430"/>
+    <circle class="face" cx="512" cy="512" r="300" mask="url(#pins)"/>
+  </svg>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#top"><img src="icon.svg" alt="" width="36" height="36">MIDIBT Home</a>
+    <a href="#how">How it works</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/rrgmc/midibt-home">GitHub</a>
+  </nav>
+  <div class="wrap intro" id="top">
+    <div>
+      <h1>Who has the keyboard right now?</h1>
+      <p class="lead">A Bluetooth MIDI interface talks to one device at a time, and it never says which. MIDIBT Home runs on all of yours, shows who holds it, and helps you hand it over.</p>
+      <p class="actions">
+        <a class="button" href="#download">Download</a>
+        <a class="button quiet" href="https://github.com/rrgmc/midibt-home">View source</a>
+      </p>
+      <p class="small">Free and open source, for Android, iOS, macOS and Windows. Made for the CME WIDI Uhost and WIDI Bud Pro.</p>
+    </div>
+    <div class="phones">
+      <img src="screenshots/taken.png" width="880" height="1800" alt="The app showing “Taken by Phone”, with buttons to take or request the keyboard">
+      <img src="screenshots/held-here.png" width="880" height="1800" alt="The app showing “This device has it”, with a Release button">
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="band">
+    <div class="wrap">
+      <h2>One look tells you</h2>
+      <p class="intro-text">Once something connects, the interface stops advertising and simply disappears from every other device. The app works out what happened and says it plainly.</p>
+      <ul class="states">
+        <li class="free">
+          <img src="screenshots/free.png" width="880" height="1800" loading="lazy" alt="Status card: Free">
+          <h3>Free</h3><p>Nobody holds it. Connect from here.</p>
+        </li>
+        <li class="here">
+          <img src="screenshots/held-here.png" width="880" height="1800" loading="lazy" alt="Status card: This device has it">
+          <h3>Held here</h3><p>Over Bluetooth, or through a WIDI Bud Pro.</p>
+        </li>
+        <li class="taken">
+          <img src="screenshots/taken.png" width="880" height="1800" loading="lazy" alt="Status card: Taken by Phone">
+          <h3>Held by another device</h3><p>Named when that device runs the app too.</p>
+        </li>
+        <li class="wanted">
+          <img src="screenshots/request.png" width="880" height="1800" loading="lazy" alt="Request card: Phone wants the keyboard">
+          <h3>Someone wants it</h3><p>With the steps to free it on this device.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band tint" id="how">
+    <div class="wrap">
+      <h2>From the tablet to the PC, without the walk</h2>
+      <ol class="steps">
+        <li><h3>Your devices find each other</h3><p>Install the app on each one, on the same network. They share their status directly over your local network.</p></li>
+        <li><h3>Ask for the keyboard</h3><p>Tap <b>Request keyboard</b>. The device that holds it shows who is asking and how to let go.</p></li>
+        <li><h3>Connect</h3><p>When the interface is free again, connect from the app or from your system’s Bluetooth MIDI screen.</p></li>
+      </ol>
+      <p class="note">Prefer no asking? Turn on <b>Let other devices take the keyboard</b> on a device, and it releases the interface by itself when another one wants it, where its system allows that.</p>
+    </div>
+  </section>
+
+  <section class="band deep">
+    <div class="wrap split">
+      <h2>It never steals the interface</h2>
+      <div>
+        <p>Detection is passive. The app listens for Bluetooth adverts and asks the system what is already connected, so checking the status never interrupts whoever is playing.</p>
+        <p>It connects, releases, pairs or forgets only when you tap the button on that device: never at startup, in the background, or because another device said so. The one exception is the take option above. It is off by default and can only release.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>What each system allows</h2>
+      <p class="intro-text">Status and requests work everywhere. Control over the Bluetooth link depends on the operating system.</p>
+      <table>
+        <thead><tr><th scope="col">System</th><th scope="col">Connect</th><th scope="col">Release</th><th scope="col">Pair and forget</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Windows</th><td data-l="Connect">Yes</td><td data-l="Release">Yes, with <a href="https://github.com/microsoft/MIDI">Windows MIDI Services</a></td><td data-l="Pair and forget">Forget only</td></tr>
+          <tr><th scope="row">Android</th><td data-l="Connect">Yes</td><td data-l="Release">Links the app opened</td><td data-l="Pair and forget">Yes</td></tr>
+          <tr><th scope="row">iOS and iPadOS</th><td data-l="Connect">Through the system picker</td><td data-l="Release">No, forget it in Settings</td><td data-l="Pair and forget">No</td></tr>
+          <tr><th scope="row">macOS</th><td data-l="Connect">Through Audio MIDI Setup</td><td data-l="Release">No, forget it in System Settings</td><td data-l="Pair and forget">No</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="band tint" id="download">
+    <div class="wrap">
+      <h2>Download <span id="version"></span></h2>
+      <p class="intro-text">Install it on every device that uses the interface.</p>
+      <!-- The links open the latest release; script.js points them at its files. -->
+      <ul class="downloads">
+        <li><a data-file="-windows-x64-setup.exe" href="https://github.com/rrgmc/midibt-home/releases/latest"><b>Windows</b><span>Installer, x64. No administrator prompt.</span></a></li>
+        <li><a data-file="-macos-universal.dmg" href="https://github.com/rrgmc/midibt-home/releases/latest"><b>macOS</b><span>Disk image, universal. Signed and notarized.</span></a></li>
+        <li><a data-file="-android.apk" href="https://github.com/rrgmc/midibt-home/releases/latest"><b>Android</b><span>APK, installed directly.</span></a></li>
+        <li><a data-file="-ios.ipa" href="https://github.com/rrgmc/midibt-home/releases/latest"><b>iOS and iPadOS</b><span>Unsigned IPA. Needs a sideloading tool such as AltStore or Sideloadly.</span></a></li>
+      </ul>
+      <p><a href="https://github.com/rrgmc/midibt-home/releases">All releases and checksums</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="band deep">
+  <div class="wrap">
+    <p><a href="https://github.com/rrgmc/midibt-home">Source</a> <a href="https://github.com/rrgmc/midibt-home/blob/master/CHANGELOG.md">Changelog</a> <a href="https://github.com/rrgmc/midibt-home/issues">Report a problem</a> <a href="https://github.com/rrgmc/midibt-home/blob/master/LICENSE">MIT license</a></p>
+    <p class="small">WIDI, WIDI Uhost and WIDI Bud Pro are products of CME. This project is not affiliated with CME.</p>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
