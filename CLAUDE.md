@@ -27,6 +27,12 @@ See `docs/plan.md` for architecture, detection design, and phases.
 - Release version: set `pubspec.yaml` `version: X.Y.Z+N` to the tag's version, with `N` one more than the last release (it is Android's `versionCode`). The release fails if they differ.
 - Release files, one-time setup, secrets and installing the iOS `.ipa`: `docs/release.md`.
 
+## Website
+
+- `site/` is the GitHub Pages site (plain HTML, no build step). `.github/workflows/pages.yml` deploys it from master together with `docs/screenshots/`, served as `screenshots/`.
+- Keep its feature and platform claims in step with `README.md`.
+- Preview: `node tool/site/serve.mjs`, then open `http://localhost:4173/midibt-home/`.
+
 ## App icon
 
 - Every platform's icon is generated from `tool/icon/generate.mjs`: change the design there and rerun `node tool/icon/generate.mjs` (add `--preview <png>` for a sheet); never edit the PNG/ICO files by hand.

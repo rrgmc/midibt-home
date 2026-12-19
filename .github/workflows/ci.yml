@@ -47,8 +47,9 @@ jobs:
         ios: ios/ lib/platform/ios/
       # Dependencies can break any platform's native build.
       full-paths: pubspec.yaml pubspec.lock
-      # Dev tooling (the icon generator); its output lands in the platform folders.
-      ignore: tool/
+      # Dev tooling (the icon generator; its output lands in the platform folders) and the website,
+      # which pages.yml deploys.
+      ignore: tool/ site/ .github/workflows/pages.yml
 
   # Every run: analyze, unit tests and the Android APK (unsigned release build, debug key).
   build:

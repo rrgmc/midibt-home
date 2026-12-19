@@ -291,5 +291,7 @@ if (previewAt >= 0) {
 if (!args.includes('--no-write')) {
   const pixels = await renderAll(jobs);
   jobs.forEach((job, i) => job.write(pixels[i]));
+  // The website (site/): the same tile as a vector, for its favicon and header.
+  file('site/icon.svg')(VARIANTS.tile({}) + '\n');
   console.log(`wrote ${jobs.length} images`);
 }

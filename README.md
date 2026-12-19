@@ -6,6 +6,8 @@ holds it, and helps hand it over to another one.
 
 Android · iOS / iPadOS · macOS · Windows. Built with Flutter.
 
+Website: <https://rrgmc.github.io/midibt-home/>
+
 | Free | Held here | Held by another device | Someone wants it |
 |:---:|:---:|:---:|:---:|
 | ![Free](docs/screenshots/free.png) | ![This device has it](docs/screenshots/held-here.png) | ![Taken by Phone](docs/screenshots/taken.png) | ![Phone wants the keyboard](docs/screenshots/request.png) |
@@ -99,3 +101,7 @@ The screenshots above are rendered from fake hardware by
 [MIT](LICENSE).
 
 WIDI, WIDI Uhost and WIDI Bud Pro are products of CME. This project is not affiliated with CME.
+
+## Author
+
+Rangel Reale <realerangel@gmail.com>
