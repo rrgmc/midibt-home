@@ -23,7 +23,7 @@ env:
 
 jobs:
   check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.12.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.16.0
 
   # pubspec.yaml's `version: X.Y.Z+N` must hold the tag's version (N, the build number, is free
   # but must grow with each release: it is Android's versionCode). A prerelease tag vX.Y.Z-rc.N
@@ -281,7 +281,7 @@ jobs:
     needs: [check, version, ci, android, windows, macos, ios]
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.12.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.16.0
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
